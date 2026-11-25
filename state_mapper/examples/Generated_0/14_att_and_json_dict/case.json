@@ -1,0 +1,79 @@
+{
+  "title": "AT&T / OpenFst text (.att) as the old automaton, dict-style JSON as the new one",
+  "description": "Example 11 in other formats. A merges two histories in state 3, B keeps them apart.",
+  "current_state_in_old_automaton": "3",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t3",
+        "t4"
+      ],
+      "decided_by": null
+    }
+  }
+}

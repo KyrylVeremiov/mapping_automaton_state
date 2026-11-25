@@ -1,0 +1,69 @@
+{
+  "title": "Declared trap of B, default mode: an ordinary state",
+  "description": "Legacy example pattern: declared trap is allowed in mode 'ordinary'",
+  "current_state_in_old_automaton": "triggered",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ],
+      "decided_by": "strong_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "fault"
+      ],
+      "decided_by": "strong_every"
+    }
+  }
+}

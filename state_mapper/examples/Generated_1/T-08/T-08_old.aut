@@ -1,0 +1,6 @@
+name: T-08 - old automaton
+start: s
+s -a-> x
+s -b-> t
+t -c-> q
+x -c-> q

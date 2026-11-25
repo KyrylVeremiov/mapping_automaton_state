@@ -1,0 +1,70 @@
+{
+  "title": "Same as L2-05, lenient mode",
+  "description": "Legacy example pattern: same, lenient mode",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "s2",
+        "x2"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "s2"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "s2",
+        "x2"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "s2"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ],
+      "decided_by": "strong_existence"
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "s2"
+      ],
+      "decided_by": null
+    }
+  }
+}

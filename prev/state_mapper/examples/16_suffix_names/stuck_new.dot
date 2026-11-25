@@ -1,0 +1,7 @@
+// B knows only the letter a
+digraph B {
+  rankdir=LR;
+  __start [shape=point];
+  __start -> t0;
+  t0 -> t1 [label="a"];
+}

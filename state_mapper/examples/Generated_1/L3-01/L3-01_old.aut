@@ -1,0 +1,7 @@
+name: L3-01 - old automaton
+start: new
+new -pay-> paid
+paid -ship-> shipped
+shipped -deliver-> delivered
+new -cancel-> cancelled
+paid -refund-> cancelled

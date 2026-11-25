@@ -1,0 +1,7 @@
+name: L3-13 - old automaton
+start: received
+received -express-> accepted
+received -normal-> accepted
+accepted -check-> checked
+checked -pack-> packed
+packed -ship-> shipped

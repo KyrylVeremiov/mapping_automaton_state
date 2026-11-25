@@ -1,0 +1,73 @@
+{
+  "title": "q is the trap state of A itself",
+  "description": "Legacy example pattern: q is the trap state of A",
+  "current_state_in_old_automaton": "err",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "y",
+        "z"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "y",
+        "z"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "y",
+        "z"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "y",
+        "z"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ],
+      "decided_by": "simple_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "y"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

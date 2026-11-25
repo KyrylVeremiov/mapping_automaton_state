@@ -1,0 +1,68 @@
+{
+  "title": "Existence mode: histories on which B gets stuck give no candidate",
+  "description": "A reads a or b in the first step, B only knows a. Strict: the history 'b' makes B stuck, so strong and simple say STUCK, while existence lists the only state some history can lead to (t1). Lenient: B skips 'b' and stays in t0, so every mode lists t0 and t1.",
+  "current_state_in_old_automaton": "s1",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t0",
+        "t1"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t0",
+        "t1"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t0",
+        "t1"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t0",
+        "t1"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ],
+      "decided_by": "strong_existence"
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t0",
+        "t1"
+      ],
+      "decided_by": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+name: L3-10 - new automaton
+start: idle
+idle -connect-> try0
+try0 -fail-> try1
+try1 -fail-> try2
+try0 -ok-> connected
+try1 -ok-> connected
+try2 -ok-> connected
+try2 -giveup-> failed
+connected -close-> idle

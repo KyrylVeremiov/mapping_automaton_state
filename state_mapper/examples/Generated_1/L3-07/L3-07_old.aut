@@ -1,0 +1,7 @@
+name: L3-07 - old automaton
+start: draft
+draft -submit_small-> submitted
+draft -submit_large-> submitted
+submitted -approve-> approved
+submitted -reject-> draft
+approved -archive-> archived

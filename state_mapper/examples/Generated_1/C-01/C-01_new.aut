@@ -1,0 +1,6 @@
+name: C-01 - new automaton
+start: closed
+closed -coin-> open
+closed -push-> closed
+open -coin-> open
+open -push-> closed

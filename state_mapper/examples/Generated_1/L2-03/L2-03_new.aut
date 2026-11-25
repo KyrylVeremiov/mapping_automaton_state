@@ -1,0 +1,4 @@
+name: L2-03 - new automaton
+start: s
+s -a-> p
+p -b-> p

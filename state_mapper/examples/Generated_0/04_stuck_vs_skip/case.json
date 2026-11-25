@@ -1,0 +1,54 @@
+{
+  "title": "STUCK (strict) versus skipping the letter (lenient)",
+  "description": "B has no transition on 'b' in t1. Strict: STUCK. Lenient: B ignores the letter and stays in t1.",
+  "current_state_in_old_automaton": "s2",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "STUCK",
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ],
+      "decided_by": "strong_every"
+    }
+  }
+}

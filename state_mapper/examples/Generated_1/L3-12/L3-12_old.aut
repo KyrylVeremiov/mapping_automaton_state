@@ -1,0 +1,9 @@
+name: L3-12 - old automaton
+start: draft
+draft -submit-> review
+review -reject-> draft
+review -legal_ok-> legal_done
+review -fin_ok-> fin_done
+legal_done -fin_ok-> approved
+fin_done -legal_ok-> approved
+approved -publish-> published

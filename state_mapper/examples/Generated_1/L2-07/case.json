@@ -1,0 +1,81 @@
+{
+  "title": "Ambiguous in the past, identical in the future",
+  "description": "Legacy example pattern: B duplicates the state, same future",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2",
+        "t"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2",
+        "t"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p1",
+        "p2"
+      ],
+      "decided_by": null
+    }
+  }
+}

@@ -1,0 +1,8 @@
+name: C-04 - old automaton
+start: idle
+idle -arm-> armed
+idle -fire-> idle
+armed -arm-> armed
+armed -fire-> triggered
+triggered -arm-> triggered
+triggered -fire-> idle

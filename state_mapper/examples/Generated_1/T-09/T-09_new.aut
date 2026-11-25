@@ -1,0 +1,6 @@
+name: T-09 - new automaton
+start: S
+S -a-> X
+S -b-> T
+X -c-> P1
+T -c-> P2

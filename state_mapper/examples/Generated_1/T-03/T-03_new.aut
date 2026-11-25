@@ -1,0 +1,8 @@
+name: T-03 - new automaton
+start: s
+s -a-> x
+s -b-> y
+y -a-> y
+y -b-> z
+x -a,b-> x
+z -a,b-> z

@@ -1,0 +1,4 @@
+name: L1-08 - old automaton
+start: s
+s -a-> q
+q -b-> r

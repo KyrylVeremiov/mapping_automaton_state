@@ -1,0 +1,69 @@
+{
+  "title": "Accepting states: B does not accept the histories",
+  "description": "Every history of s1 ends B in t1, but t1 is not accepting, so the histories are not in L(B). Only possible if the files declare 'accept:'.",
+  "current_state_in_old_automaton": "s1",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ],
+      "decided_by": "strong_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "t1"
+      ],
+      "decided_by": "strong_every"
+    }
+  }
+}

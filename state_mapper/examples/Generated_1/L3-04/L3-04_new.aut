@@ -1,0 +1,4 @@
+name: L3-04 - new automaton
+start: even
+even -tick-> odd
+odd -tick-> even

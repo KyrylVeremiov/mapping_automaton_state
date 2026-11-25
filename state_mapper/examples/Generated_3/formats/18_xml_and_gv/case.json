@@ -1,0 +1,17 @@
+{
+  "title": "XML (generic layout) as the old automaton, Graphviz (.gv) as the new one",
+  "description": "A counts the a's modulo 2, B modulo 4. State q1: the histories 'a' and 'a a a' lead B to r1 and r3, so the strong criteria are AMBIGUOUS; 'a a a' repeats the state q0 of A, so the simple criteria see only 'a' and say UNIQUE r1.",
+  "current_state_in_old_automaton": "q1",
+  "expect": {
+    "strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["r1", "r3"]},
+    "simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["r1"]},
+    "strong_existence/strict": {"verdict": "AMBIGUOUS", "possible_states": ["r1", "r3"]},
+    "simple_existence/strict": {"verdict": "UNIQUE", "possible_states": ["r1"]},
+    "strong_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["r1", "r3"]},
+    "simple_every/lenient": {"verdict": "UNIQUE", "possible_states": ["r1"]},
+    "strong_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["r1", "r3"]},
+    "simple_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["r1"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["r1"], "decided_by": "simple_every"},
+    "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["r1"], "decided_by": "simple_every"}
+  }
+}

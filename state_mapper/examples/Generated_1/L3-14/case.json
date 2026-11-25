@@ -1,0 +1,79 @@
+{
+  "title": "Split and merge again: q inside the split part",
+  "description": "Legacy example pattern: q lies inside the split part of B",
+  "current_state_in_old_automaton": "m",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "M1",
+        "M2"
+      ],
+      "decided_by": null
+    }
+  }
+}

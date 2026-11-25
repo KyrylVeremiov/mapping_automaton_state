@@ -1,0 +1,10 @@
+name: C-07 - old automaton
+start: new
+new -pay-> paid
+new -ship-> new
+new -cancel-> cancelled
+paid -pay-> paid
+paid -ship-> shipped
+paid -cancel-> cancelled
+shipped -pay,ship,cancel-> shipped
+cancelled -pay,ship,cancel-> cancelled

@@ -1,0 +1,4 @@
+name: W-02 - old automaton
+start: s
+s -a-> q
+s -b-> q

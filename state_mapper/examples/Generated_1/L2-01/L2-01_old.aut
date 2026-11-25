@@ -1,0 +1,6 @@
+name: L2-01 - old automaton
+start: s
+s -a-> x
+s -b-> y
+x -c-> q
+y -c-> q

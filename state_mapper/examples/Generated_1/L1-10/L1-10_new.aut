@@ -1,0 +1,5 @@
+name: L1-10 - new automaton
+start: init
+init -login-> s
+s -a-> x
+x -b-> q

@@ -3,11 +3,13 @@
 ensure_requirements()  reads requirements.txt, checks that every package is installed in a suitable
                        version and installs what is missing with pip.  If a normal installation is not
                        possible (no permission, "externally managed" system Python, ...), the packages
-                       are installed into the project folder ``.vendor`` and used from there.
+                       are installed into the project folder ``.vendor`` and used from there; the
+                       system is not touched.
 find_dot()             finds the Graphviz ``dot`` program: GRAPHVIZ_DOT, the PATH, and - if it is not on
                        the PATH - the standard install folders (on Windows e.g.
                        C:\\Program Files\\Graphviz\\bin, also versioned folders such as "Graphviz 2.38",
-                       C:\\Program Files (x86), %LOCALAPPDATA%\\Programs, Chocolatey, Scoop).
+                       C:\\Program Files (x86), %LOCALAPPDATA%\\Programs, Chocolatey, Scoop; on macOS and
+                       Linux Homebrew, MacPorts and /usr/bin).
 environment_report()   what a person needs to know to fix a problem (printed by --check-env).
 
 Graphviz is a program, not a Python package, so it is only detected, never installed silently:
@@ -20,6 +22,7 @@ import importlib
 import importlib.metadata
 import importlib.util
 import os
+import platform as _platform
 import re
 import shutil
 import subprocess
@@ -101,7 +104,11 @@ def use_vendor(vendor: Optional[Path] = None) -> None:
 
 
 def _run_pip(cmd: list, out=print) -> bool:
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+    except OSError as e:
+        out(f"    cannot run pip: {e}")
+        return False
     if proc.returncode != 0:
         text = (proc.stderr or "") + (proc.stdout or "")
         if "externally-managed" in text or "externally managed" in text:
@@ -162,8 +169,8 @@ def ensure_requirements(requirements=None, *, skip=None, out=print, runner=None,
     if ok and not still:
         out("  done.")
         return True
-    out(f"warning: could not install {', '.join(still or specs)}. Pictures that need it will be skipped; "
-        f"install it by hand with: {by_hand}")
+    out(f"warning: could not install {', '.join(still or specs)}. Pictures that need it (the table picture, "
+        f"--visualize grid) will be skipped; install it by hand with: {by_hand}")
     return False
 
 
@@ -205,17 +212,22 @@ def _candidate_dots(environ, platform) -> list:
 
 def find_dot(environ=None, platform=None, which=None) -> Optional[str]:
     """Path of the Graphviz ``dot`` program, or None.  Order: GRAPHVIZ_DOT, PATH, standard install folders."""
+    return find_dot_with_source(environ, platform, which)[0]
+
+
+def find_dot_with_source(environ=None, platform=None, which=None) -> tuple:
+    """(path, where it was found) - where: 'GRAPHVIZ_DOT', 'PATH' or 'standard install folder'."""
     environ = os.environ if environ is None else environ
     platform = sys.platform if platform is None else platform
     which = shutil.which if which is None else which
     override = environ.get(DOT_ENV)
     if override and os.path.isfile(override):
-        return override
+        return override, DOT_ENV
     on_path = which("dot")
     if on_path:
-        return on_path
+        return on_path, "PATH"
     found = _candidate_dots(environ, platform)
-    return found[0] if found else None
+    return (found[0], "standard install folder") if found else (None, "")
 
 
 def dot_environment(exe: str) -> dict:
@@ -246,28 +258,56 @@ def graphviz_version(exe: str) -> str:
         return f"cannot run: {e}"
 
 
+def graphviz_can_draw_png(exe: str) -> tuple:
+    """(ok, message): does this dot really produce a PNG?  (On Windows a fresh install sometimes needs 'dot -c'.)"""
+    try:
+        proc = subprocess.run([exe, "-Tpng"], input=b"digraph G { a -> b }", capture_output=True,
+                              env=dot_environment(exe), timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"cannot run dot: {e}"
+    if proc.returncode == 0 and proc.stdout[:8] == b"\x89PNG\r\n\x1a\n":
+        return True, "PNG output works"
+    msg = proc.stderr.decode("utf-8", "replace").strip().splitlines()
+    return False, (msg[-1] if msg else "no PNG produced") + \
+        "  (try running 'dot -c' once with administrator rights to register the plugins)"
+
+
 def environment_report(out=print) -> bool:
     """Print what is installed; returns True if everything needed for all features is there."""
     check_python()
     out(f"Python   : {sys.version.split()[0]} ({sys.executable})")
+    out(f"System   : {_platform.system()} {_platform.release()} ({_platform.machine()})")
     use_vendor(VENDOR)
     ok = True
+    pip_there = importlib.util.find_spec("pip") is not None
+    out(f"pip      : {'available' if pip_there else 'NOT available (packages cannot be installed automatically)'}")
     try:
         reqs = parse_requirements(REQUIREMENTS.read_text(encoding="utf-8"))
     except OSError:
         reqs = []
+        out(f"warning  : {REQUIREMENTS} not found")
     for r in reqs:
         have = installed_version(r.name)
         good = satisfied(r)
         ok &= good
         out(f"package  : {r.spec:<16} " + (f"OK (installed {have})" if good else
                                           f"MISSING or too old (installed: {have or 'no'})"))
-    exe = find_dot()
+    out(f"vendor   : {VENDOR} " + ("(exists, packages in it are used first)" if VENDOR.is_dir() else "(not used)"))
+    if os.environ.get(SKIP_ENV, "") not in ("", "0"):
+        out(f"note     : {SKIP_ENV} is set: automatic installation is switched off")
+    override = os.environ.get(DOT_ENV)
+    if override and not os.path.isfile(override):
+        out(f"warning  : {DOT_ENV}={override} is not a file; it is ignored")
+    exe, where = find_dot_with_source()
     if exe:
-        out(f"Graphviz : OK, {exe}")
+        out(f"Graphviz : OK, {exe}  (found via {where})")
         out(f"           {graphviz_version(exe)}")
+        drawn, msg = graphviz_can_draw_png(exe)
+        ok &= drawn
+        out(f"           {'OK' if drawn else 'PROBLEM'}: {msg}")
     else:
         ok = False
         out("Graphviz : NOT FOUND")
         out("           " + install_hint())
+    out("Result   : " + ("everything is available" if ok else "something is missing, see above"))
     return ok

@@ -1,0 +1,75 @@
+{
+  "title": "Ticket with a hidden 'reopened' flag (cycle)",
+  "description": "Legacy example pattern: hidden flag visible only through a cycle",
+  "current_state_in_old_automaton": "work",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "work1",
+        "work2"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "work1",
+        "work2"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "esc",
+        "work1",
+        "work2"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "esc",
+        "work1",
+        "work2"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ],
+      "decided_by": "simple_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "work1"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

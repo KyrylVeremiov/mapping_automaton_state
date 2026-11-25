@@ -1,0 +1,79 @@
+{
+  "title": "Three histories, B separates only one",
+  "description": "Legacy example pattern: B separates only one of three histories",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "Q1",
+        "Q2"
+      ],
+      "decided_by": null
+    }
+  }
+}

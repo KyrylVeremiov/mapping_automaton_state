@@ -1,0 +1,5 @@
+name: L1-03 - new automaton
+start: s
+s -a-> p
+s -z-> extra
+p -y-> extra

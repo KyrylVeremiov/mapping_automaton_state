@@ -1,0 +1,72 @@
+{
+  "title": "Emails workflow: state S2",
+  "description": "Mapping results for the selected state S2.",
+  "current_state_in_old_automaton": "S2",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "E",
+        "S2",
+        "S4"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "E",
+        "S2",
+        "S4"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "E",
+        "S2",
+        "S4"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ],
+      "decided_by": "simple_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "S2"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

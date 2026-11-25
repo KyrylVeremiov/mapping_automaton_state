@@ -1,0 +1,17 @@
+{
+  "title": "Euler region 5: only simple_existence gives UNIQUE",
+  "description": "s1 has the simple histories 'a' (B: t1) and 'b' (B is stuck: t0 has no b) and the histories with a cycle 'a c a' (B: t3), 'a c b', ... Strict: strong_every and simple_every are STUCK, strong_existence is AMBIGUOUS {t1, t3} because of the history with the cycle, and simple_existence ignores the stuck history and the history with the cycle: UNIQUE t1.",
+  "current_state_in_old_automaton": "s1",
+  "expect": {
+    "strong_every/strict": {"verdict": "STUCK"},
+    "simple_every/strict": {"verdict": "STUCK"},
+    "strong_existence/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t1", "t3"]},
+    "simple_existence/strict": {"verdict": "UNIQUE", "possible_states": ["t1"]},
+    "strong_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1", "t2", "t3"]},
+    "simple_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1"]},
+    "strong_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1", "t2", "t3"]},
+    "simple_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["t1"], "decided_by": "simple_existence"},
+    "cascade/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1"], "decided_by": null}
+  }
+}

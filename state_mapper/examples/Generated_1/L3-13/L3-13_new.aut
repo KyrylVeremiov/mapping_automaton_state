@@ -1,0 +1,11 @@
+name: L3-13 - new automaton
+start: received
+received -express-> e_acc
+received -normal-> n_acc
+e_acc -check-> e_chk
+n_acc -check-> n_chk
+e_chk -pack-> e_pack
+n_chk -pack-> n_pack
+e_pack -ship-> e_shipped
+n_pack -ship-> n_shipped
+e_shipped -insure-> insured

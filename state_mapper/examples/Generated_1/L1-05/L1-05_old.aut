@@ -1,0 +1,4 @@
+name: L1-05 - old automaton
+start: s
+s -a-> x
+x -b-> q

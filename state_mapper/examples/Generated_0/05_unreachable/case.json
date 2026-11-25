@@ -1,0 +1,39 @@
+{
+  "title": "UNREACHABLE state",
+  "description": "No word leads A from s0 to x.",
+  "current_state_in_old_automaton": "x",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNREACHABLE"
+    },
+    "simple_every/strict": {
+      "verdict": "UNREACHABLE"
+    },
+    "strong_existence/strict": {
+      "verdict": "UNREACHABLE"
+    },
+    "simple_existence/strict": {
+      "verdict": "UNREACHABLE"
+    },
+    "strong_every/lenient": {
+      "verdict": "UNREACHABLE"
+    },
+    "simple_every/lenient": {
+      "verdict": "UNREACHABLE"
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNREACHABLE"
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNREACHABLE"
+    },
+    "cascade/strict": {
+      "verdict": "UNREACHABLE",
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "UNREACHABLE",
+      "decided_by": null
+    }
+  }
+}

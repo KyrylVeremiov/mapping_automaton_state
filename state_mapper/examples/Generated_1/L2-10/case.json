@@ -1,0 +1,71 @@
+{
+  "title": "Two forms in any order: B merges them too",
+  "description": "Legacy example pattern: B merges both orders of the same events",
+  "current_state_in_old_automaton": "both",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "both",
+        "done"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "both",
+        "done"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ],
+      "decided_by": "strong_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "both"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

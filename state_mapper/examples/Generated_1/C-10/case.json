@@ -1,0 +1,79 @@
+{
+  "title": "The same, trap declared (strict)",
+  "description": "Legacy example pattern: declared trap, strict mode",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "p",
+        "trap"
+      ],
+      "decided_by": null
+    }
+  }
+}

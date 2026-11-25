@@ -1,0 +1,4 @@
+name: L1-06 - old automaton
+start: s
+s -a-> x
+orphan -b-> q

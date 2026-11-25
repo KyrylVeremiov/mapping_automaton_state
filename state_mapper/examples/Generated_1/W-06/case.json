@@ -1,0 +1,69 @@
+{
+  "title": "A list of exclusions '!a,!b' and a closed alphabet",
+  "description": "Legacy example pattern: negation list with a declared alphabet",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ],
+      "decided_by": "strong_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "p"
+      ],
+      "decided_by": "strong_every"
+    }
+  }
+}

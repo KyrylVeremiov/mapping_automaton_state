@@ -1,0 +1,69 @@
+{
+  "title": "Nested parity example: state a1b1",
+  "description": "The nested parity pair maps the selected state uniquely.",
+  "current_state_in_old_automaton": "a1b1",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ],
+      "decided_by": "strong_every"
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "odd"
+      ],
+      "decided_by": "strong_every"
+    }
+  }
+}

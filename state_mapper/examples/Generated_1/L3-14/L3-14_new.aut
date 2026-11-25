@@ -1,0 +1,8 @@
+name: L3-14 - new automaton
+start: S
+S -a-> X
+S -b-> Y
+X -c-> M1
+Y -c-> M2
+M1 -d-> P
+M2 -d-> P

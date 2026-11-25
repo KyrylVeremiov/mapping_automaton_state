@@ -1,0 +1,7 @@
+name: W-01 - new automaton
+start: idle
+idle -arm-> armed
+idle -!arm-> idle
+armed -fire-> fault
+armed -!fire-> armed
+fault -*-> fault

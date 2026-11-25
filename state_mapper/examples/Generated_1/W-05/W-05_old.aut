@@ -1,0 +1,6 @@
+name: W-05 - old automaton
+start: s
+s -a-> x
+s -*-> y
+x -*-> q
+y -*-> q

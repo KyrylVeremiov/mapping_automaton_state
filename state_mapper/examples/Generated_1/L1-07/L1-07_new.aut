@@ -1,0 +1,3 @@
+name: L1-07 - new automaton
+start: t
+t -a-> u

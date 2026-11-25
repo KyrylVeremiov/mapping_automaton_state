@@ -1,0 +1,7 @@
+name: C-06 - new automaton
+start: open
+open -pay-> settled
+open -cancel-> void
+settled -pay-> settled
+settled -cancel-> void
+void -pay,cancel-> void

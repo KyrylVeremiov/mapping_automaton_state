@@ -1,0 +1,13 @@
+{
+  "title": "Suffix naming: a second pair in the same folder (split_old.aut + split_new.aut)",
+  "description": "One folder may hold several pairs; each pair has its own <name>_case.json. A merges two histories, B keeps them apart.",
+  "state": "s3",
+  "expect": {
+    "strong/strict": "AMBIGUOUS t3 t4",
+    "strong/lenient": "AMBIGUOUS t3 t4",
+    "simple/strict": "AMBIGUOUS t3 t4",
+    "simple/lenient": "AMBIGUOUS t3 t4",
+    "existence/strict": "AMBIGUOUS t3 t4",
+    "existence/lenient": "AMBIGUOUS t3 t4"
+  }
+}

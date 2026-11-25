@@ -1,0 +1,8 @@
+name: L2-11 - new automaton
+start: S
+S -a-> X
+S -b-> Y
+S -c-> Z
+X -e-> Q1
+Y -e-> Q1
+Z -e-> Q2

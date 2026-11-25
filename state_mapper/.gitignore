@@ -1,0 +1,4 @@
+images/
+.vendor/
+__pycache__/
+*.pyc

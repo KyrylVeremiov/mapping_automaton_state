@@ -1,0 +1,6 @@
+name: L1-08 - new automaton
+start: s
+s -a-> p
+p -x-> u
+p -y-> v
+u -z-> p

@@ -1,0 +1,7 @@
+name: L3-05 - new automaton
+start: c0
+c0 -tick-> c1
+c1 -tick-> c2
+c2 -tick-> c3
+c3 -tick-> c0
+c3 -overflow-> halted

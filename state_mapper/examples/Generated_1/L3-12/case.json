@@ -1,0 +1,79 @@
+{
+  "title": "Parallel approvals: ambiguous, but harmless",
+  "description": "Legacy example pattern: ambiguous in the past, harmless for the future",
+  "current_state_in_old_automaton": "approved",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved_fin_first",
+        "approved_legal_first"
+      ],
+      "decided_by": null
+    }
+  }
+}

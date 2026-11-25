@@ -1,0 +1,77 @@
+{
+  "title": "Simple: the shortest history is not simple, a longer simple one exists",
+  "description": "B ends in t9 after 'c d' (A visits s0 twice, not simple) and after 'a b e' (simple). The simple search must find the longer word. 'd' ends in t8. Strict strong: 'c c d' makes B stuck.",
+  "current_state_in_old_automaton": "s2",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t1",
+        "t8",
+        "t9"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t1",
+        "t8",
+        "t9"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "t8",
+        "t9"
+      ],
+      "decided_by": null
+    }
+  }
+}

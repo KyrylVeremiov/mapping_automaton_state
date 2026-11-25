@@ -1,0 +1,60 @@
+{
+  "title": "Order workflow v1 -> v2: state after the change",
+  "description": "Legacy example pattern: q lies after the new mandatory step",
+  "current_state_in_old_automaton": "shipped",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "cancelled",
+        "packed",
+        "paid",
+        "shipped"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "paid"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "cancelled",
+        "packed",
+        "paid",
+        "shipped"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "paid"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "STUCK",
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "paid"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

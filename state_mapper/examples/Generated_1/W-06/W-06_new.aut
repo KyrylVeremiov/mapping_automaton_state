@@ -1,0 +1,4 @@
+name: W-06 - new automaton
+alphabet: a b c d
+start: s2
+s2 -c,d-> p

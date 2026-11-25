@@ -1,0 +1,17 @@
+{
+  "title": "A merges two histories, B keeps them apart",
+  "description": "'a c' ends B in t3, 'b c' ends B in t4: ambiguous already for simple histories.",
+  "current_state_in_old_automaton": "s3",
+  "expect": {
+    "strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "simple_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "strong_existence/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "simple_existence/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "strong_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "simple_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "strong_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "simple_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"]},
+    "cascade/strict": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"], "decided_by": null},
+    "cascade/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t3", "t4"], "decided_by": null}
+  }
+}

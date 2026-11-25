@@ -1,0 +1,6 @@
+name: T-05 - new automaton
+start: s
+s -a-> x
+s -b-> dead
+x -a,b-> x
+dead -a,b-> dead

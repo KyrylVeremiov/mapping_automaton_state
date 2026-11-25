@@ -1,0 +1,6 @@
+name: L2-10 - old automaton
+start: empty
+empty -id-> got_id
+empty -addr-> got_addr
+got_id -addr-> both
+got_addr -id-> both

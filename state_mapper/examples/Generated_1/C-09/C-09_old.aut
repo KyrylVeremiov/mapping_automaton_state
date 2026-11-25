@@ -1,0 +1,11 @@
+name: C-09 - old automaton
+start: s
+s -a-> x
+s -b-> y
+s -c-> s
+x -a,b-> x
+x -c-> q
+y -a,b-> y
+y -c-> q
+q -a,b-> q
+q -c-> s

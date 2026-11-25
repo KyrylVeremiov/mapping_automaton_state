@@ -1,0 +1,17 @@
+{
+  "title": "Cascade: only strong_existence finds the corresponding state",
+  "description": "Strict: B is stuck on the only simple history 'a' (B knows no 'a' in t0), so strong_every, simple_every and simple_existence are STUCK. The history 'b a a' repeats the state s0 of A and takes B to t3; strong_existence ignores the stuck histories and finds t3 (Euler region 6). Lenient: B skips 'a' and stays in t0, so strong_every is ambiguous ({t0, t1, t2, t3}) but simple_every is already UNIQUE (t0): region 3.",
+  "current_state_in_old_automaton": "s1",
+  "expect": {
+    "strong_every/strict": {"verdict": "STUCK"},
+    "simple_every/strict": {"verdict": "STUCK"},
+    "strong_existence/strict": {"verdict": "UNIQUE", "possible_states": ["t3"]},
+    "simple_existence/strict": {"verdict": "STUCK"},
+    "strong_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1", "t2", "t3"]},
+    "simple_every/lenient": {"verdict": "UNIQUE", "possible_states": ["t0"]},
+    "strong_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["t0", "t1", "t2", "t3"]},
+    "simple_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["t0"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["t3"], "decided_by": "strong_existence"},
+    "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["t0"], "decided_by": "simple_every"}
+  }
+}

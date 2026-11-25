@@ -1,50 +1,47 @@
-"""Core algorithm: which state p of B corresponds to the current state q of A?
+"""Core algorithms: which state p of the NEW automaton B corresponds to the state q of the OLD automaton A?
 
-Notation (the formal text calls the "simple" definition below "weak")
-  H(q)       = { w in L(A) : delta_A*(a0, w) = q }                     histories of q
-  Hsimple(q) = { w in H(q) : the run of A on w visits no state twice }   simple histories
-  O(q)       = { delta_B*(b0, w) : w in H(q) }   (undefined = "stuck")   endings of the histories
+Notation (see the formal text)
+  W_A(q)        words that lead A from its start state to q ("histories" of q); cycles allowed
+  W_A^simple(q) the histories whose run in A visits no state twice ("simple histories")
+  B^bot         B completed with a sink state bot: bot is the state of "B is stuck"
+  Cand(q)       { delta_B^bot*(b0, w) : w in W_A(q) }              endings of all histories
+  Cand^s(q)     the same for the simple histories only
 
-Three definitions (modes) of the criterion
-  strong     p ~ q  <=>  H(q) != {}  and  FOR ALL w in H(q):  w in L(B) and delta_B*(b0, w) = p
-  simple     the same, but only FOR ALL simple histories w in Hsimple(q)
-  existence  p is a CANDIDATE  <=>  THERE EXISTS w in H(q) with delta_B*(b0, w) = p
-             i.e. the criterion of "strong" with the quantifier over the words turned from "for all"
-             into "exists": the result is the list of ALL states of B that some history of q can lead to.
-             (Histories on which B gets stuck lead nowhere and give no candidate; they are only reported.
-             If accepting states are declared, a candidate that is not accepting is marked as such.)
+Four criteria (definition x mode); C is the candidate set of the criterion
+  strong_every      C = Cand(q)                 all histories
+  simple_every      C = Cand^s(q)               simple histories only
+  strong_existence  C = Cand(q)   \\ {bot}       all histories, stuck histories are ignored
+  simple_existence  C = Cand^s(q) \\ {bot}       simple histories only, stuck histories are ignored
+Outcome of a criterion (for a reachable q)
+  UNIQUE     C = {p}, p a state of B
+  STUCK      bot in C or C is empty   ("every": B gets stuck on some history;
+                                       "existence": B gets stuck on ALL histories)
+  AMBIGUOUS  otherwise, i.e. C consists of >= 2 states of B
+  UNREACHABLE (instead of all of them) if q cannot be reached from the start state of A.
 
-Relations between the definitions  (Hsimple(q) is a subset of H(q))
-  * Endings:  O_simple(q) is a subset of O_strong(q);  the candidates of existence are exactly the
-    defined (not stuck) endings of ALL histories, i.e. of O_strong(q).
-  * Corresponding states:  C(q) = { p : p ~ q }  has at most one element for strong and for simple, and
-    C_strong(q) <= C_simple(q) <= C_existence(q):   p ~strong q  ==>  p ~simple q  ==>  p is a candidate of existence.
-    None of the inclusions can be reversed:  O_strong = {s2, e}: strong says AMBIGUOUS, simple (which sees
-    only the simple history leading to s2) says UNIQUE s2, existence lists both s2 and e.  And a single
-    candidate of existence is no proof of ~strong: histories on which B gets stuck are invisible to existence.
-  compare_strong_simple(), compare_simple_existence() and compare_all() check these facts for results.
+Cascade (the order of decreasing strength of the guarantee):
+  C1 strong_every, C2 simple_every, C3 strong_existence, C4 simple_existence.
+The first criterion that gives UNIQUE decides; if none does, the outcome of the last one (simple_existence)
+is reported.  Facts about the candidate sets: C2 is a subset of C1, C3 = C1 \\ {bot}, C4 = C2 \\ {bot}
+(so C4 is a subset of C3).  Hence, with U_i = the states for which criterion i gives UNIQUE:
+  U1 is a subset of U2, U3 and U4;  U2 is a subset of U4 (but not of U3);  if C3 = {p} then C4 is {p} or
+  empty (simple_existence is then UNIQUE or STUCK, never AMBIGUOUS);  all UNIQUE results coincide.
+Only 7 patterns of (U1, U2, U3, U4) are possible: the six regions of the Euler diagram of the formal
+text and "none" (see euler_region()).
 
-How it is computed        n = |Q_A|, m = |Q_B|, k = |alphabet|
-  strong, existence: breadth-first search in the product automaton A x B (at most n(m+1) pairs and
-           n(m+1)k edges):  O(n*m*k) time for the search plus O(n*m^2) for the shortest witness words,
-           O(n*m) memory.  Polynomial (the question is a reachability question, so it is even in NL).
-  simple : hybrid.  (1) the strong analysis gives every B-state that some history can reach; simple
-           histories are histories, so O_simple <= O_strong: strong supplies an UPPER bound for the
-           candidates, which simple then filters (it never has a candidate that strong lacks).
-           (2) a candidate is confirmed at once if its shortest history is already simple;
-           otherwise (3) an exact depth-first search looks for a simple history ending there,
-           pruned with product distances.  Finding simple paths is NP-hard in general, so step (3)
-           is exponential only in the worst case: O(n*m*(k+m)) for steps (1)-(2) plus at most
-           m+1 exact searches of O(n * k^n) each.
-
-Policies for a letter without transition:
-  strict  : the automaton gets STUCK (delta* is undefined)
+Policies for a letter without a transition (in A and in B alike)
+  strict  : the automaton gets STUCK (the run is undefined; in A such a word is no history at all)
   lenient : the letter is skipped, the state does not change
-            (i.e. delta is replaced by its total extension with self-loops).
+            (i.e. the transition function is replaced by its total extension with self-loops).
 
-Verdicts: UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE and - only when the files declare
-accepting states - NO_MATCH (the definition demands w in L(A) and w in L(B)).
-For existence, UNIQUE means "exactly one candidate" and AMBIGUOUS "several candidates" (all listed).
+How it is computed   n = |Q_A|, m = |Q_B|, k = |alphabet|
+  strong  (Algorithm 1): breadth-first search in the product A x B^bot, at most n(m+1) pairs.
+          Cand(q) = { y : (q, y) reachable }.  O(n*m*k) time.  Polynomial.
+  simple  (Algorithm 2): depth-first enumeration of all simple runs of A, carrying the state of B^bot.
+          Exponential in the worst case (the problem is coNP-complete); a limit on the number of
+          search nodes of ONE enumeration (Mapper(max_simple_nodes=...), default
+          DEFAULT_MAX_SIMPLE_NODES = 2,000,000, 0 = no limit) turns a runaway search into a clear error.
+Witness words are shortest histories (and, among equally short ones, the lexicographically smallest).
 """
 from __future__ import annotations
 
@@ -52,33 +49,52 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Optional
 
-STRONG, SIMPLE, EXISTENCE = "strong", "simple", "existence"
-DEFINITION_NAMES = (STRONG, SIMPLE, EXISTENCE)
+STRONG, SIMPLE = "strong", "simple"
+EVERY, EXISTENCE = "every", "existence"
 STRICT, LENIENT = "strict", "lenient"
+DEFINITION_NAMES = (STRONG, SIMPLE)
+MODE_NAMES = (EVERY, EXISTENCE)
+POLICY_NAMES = (STRICT, LENIENT)
 
-UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE, NO_MATCH = (
-    "UNIQUE", "AMBIGUOUS", "STUCK", "UNREACHABLE", "NO_MATCH")
+# the cascade: from the strongest guarantee to the weakest one (C1, C2, C3, C4 of the formal text)
+CASCADE_ORDER = ((STRONG, EVERY), (SIMPLE, EVERY), (STRONG, EXISTENCE), (SIMPLE, EXISTENCE))
 
-BOT = None                      # "B is stuck" (delta_B* undefined)
-ENUM_BUDGET = 20_000            # DFS nodes spent on listing ALL simple histories (for explain / pictures)
-MAX_SEARCH_NODES = 3_000_000    # safety cap for the exact search of one simple history
+UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE = "UNIQUE", "AMBIGUOUS", "STUCK", "UNREACHABLE"
+VERDICTS = (UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE)
+
+BOT = None                      # the state "B is stuck" (delta_B* undefined) = the sink of B^bot
+DEFAULT_MAX_SIMPLE_NODES = 2_000_000    # default limit: search nodes of one enumeration of simple histories
+MAX_SIMPLE_NODES = DEFAULT_MAX_SIMPLE_NODES     # (old name)
+KEEP_HISTORIES = 1000           # simple histories kept in a Result for the report (all of them are counted)
+
+
+def criterion_name(definition: str, mode: str) -> str:
+    """('strong', 'every') -> 'strong_every'."""
+    return f"{definition}_{mode}"
+
+
+CRITERIA = tuple(criterion_name(d, m) for d, m in CASCADE_ORDER)     # in cascade order
+
+
+def split_criterion(name: str) -> tuple:
+    """'strong_every' -> ('strong', 'every'); ValueError for anything else."""
+    d, _, m = name.partition("_")
+    if d not in DEFINITION_NAMES or m not in MODE_NAMES:
+        raise ValueError(f"unknown criterion '{name}' (expected one of {', '.join(CRITERIA)})")
+    return d, m
 
 
 class TooManyHistories(RuntimeError):
-    pass
-
-
-class _Budget(Exception):
-    pass
+    """The enumeration of simple histories exceeded the limit of search nodes (max_simple_nodes)."""
 
 
 # ----------------------------------------------------------------- data classes
 @dataclass
 class Trace:
-    """Run of an automaton on a word. steps = [(src, letter, dst, skipped)]."""
+    """Run of an automaton on a word.  steps = [(src, letter, dst, skipped)]."""
     start: str
     steps: list
-    stuck: Optional[tuple] = None        # (letter_index, state, letter) if undefined
+    stuck: Optional[tuple] = None        # (letter_index, state, letter) if the run is undefined
 
     @property
     def end(self):
@@ -107,27 +123,49 @@ class Live:
 @dataclass
 class Result:
     definition: str
+    mode: str
+    policy: str
+    q: str
+    verdict: str
+    p: Optional[str] = None
+    candidates: list = field(default_factory=list)       # states of B (without bot), shortest witness first
+    witnesses: list = field(default_factory=list)        # Witness objects shown for this verdict
+    ignored_stuck: list = field(default_factory=list)    # existence: stuck histories that were ignored
+    endings: dict = field(default_factory=dict)          # B state / BOT -> shortest history (this criterion)
+    all_endings: Optional[dict] = None                   # simple: the same for ALL histories (strong)
+    reach_words: dict = field(default_factory=dict)      # state of A -> shortest word (reachable states)
+    live: Live = field(default_factory=Live)
+    n_pairs: Optional[int] = None                        # strong: reachable pairs of the product
+    pairs_with_q: list = field(default_factory=list)     # strong: reachable pairs (q, y)
+    histories: list = field(default_factory=list)        # simple: [(word, b_end)]
+    n_histories: Optional[int] = None                    # simple
+
+    @property
+    def criterion(self) -> str:
+        return criterion_name(self.definition, self.mode)
+
+    def signature(self) -> str:
+        """Compact comparable form, e.g. 'UNIQUE odd' or 'AMBIGUOUS e s2'."""
+        if self.verdict == UNIQUE:
+            return f"UNIQUE {self.p}"
+        if self.verdict == AMBIGUOUS:
+            return "AMBIGUOUS " + " ".join(sorted(self.candidates))
+        return self.verdict
+
+
+@dataclass
+class Cascade:
+    """Outcome of the cascade for one state and one policy."""
     policy: str
     q: str
     verdict: str
     p: Optional[str] = None
     candidates: list = field(default_factory=list)
-    witnesses: list = field(default_factory=list)
-    reason: str = ""                      # sub-reason, used by NO_MATCH
-    reach_words: dict = field(default_factory=dict)
-    histories: list = field(default_factory=list)       # simple: [(word, b_end)]
-    n_histories: Optional[int] = None                    # simple
-    n_pairs: Optional[int] = None                        # strong
-    pairs_with_q: list = field(default_factory=list)     # strong
-    live: Live = field(default_factory=Live)
-    live_exact: bool = True                              # simple: False if `live` is the strong over-approximation
-    strong_ends: dict = field(default_factory=dict)      # simple: B-state (None = stuck) -> shortest history, all histories
-    simple_notes: list = field(default_factory=list)       # simple: [(b_state, "shortest"|"search"|"none", word)]
-    ignored_stuck: list = field(default_factory=list)    # existence: histories on which B gets stuck (not candidates)
-    non_accepting: list = field(default_factory=list)    # candidates that are not accepting in B (if declared)
+    decided_by: Optional[str] = None                     # criterion name, None if nobody gave UNIQUE
+    steps: list = field(default_factory=list)            # the Results that were examined, in order
+    region: Optional[int] = None                         # region of the Euler diagram, see euler_region()
 
     def signature(self) -> str:
-        """Compact comparable form, e.g. 'UNIQUE odd' or 'AMBIGUOUS e s2'."""
         if self.verdict == UNIQUE:
             return f"UNIQUE {self.p}"
         if self.verdict == AMBIGUOUS:
@@ -152,7 +190,7 @@ def run_word(M, word, policy) -> Trace:
 
 
 def _a_next(A, a, c, policy):
-    """(next state, skipped) or None when A is stuck (strict): not a history."""
+    """(next state, skipped) or None when A is stuck (strict): the word is not a history."""
     t = A.delta.get((a, c))
     if t is not None:
         return t, False
@@ -170,7 +208,7 @@ def _b_next(B, b, c, policy):
 
 
 def reachable_words(A) -> dict:
-    """Shortest (then lexicographically smallest) word to every reachable state."""
+    """Shortest (then lexicographically smallest) word to every reachable state of A."""
     words = {A.start: ()}
     dq = deque([A.start])
     while dq:
@@ -183,404 +221,430 @@ def reachable_words(A) -> dict:
     return words
 
 
-# ---------------------------------------------------------------------- strong
+def is_simple_run(trace: Trace) -> bool:
+    """True if the run visits no state twice (the initial and the final state included)."""
+    seq = [trace.start] + [s[2] for s in trace.steps]
+    return len(set(seq)) == len(seq)
+
+
+# ---------------------------------------------------------------- strong: product
 class Product:
-    """Reachable part of the product automaton A x B (B may be BOT = stuck)."""
+    """Reachable part of the product automaton A x B^bot (Algorithm 1)."""
 
-    def __init__(self, parent, edges):
-        self.parent, self.edges = parent, edges
+    def __init__(self, A, B, policy):
+        start = (A.start, B.start)
+        self.parent = {start: None}
+        self.edges = []                                  # (u, letter, v, a_skipped, b_skipped)
+        dq = deque([start])
+        while dq:
+            u = dq.popleft()
+            a, b = u
+            for c in A.sigma:
+                na = _a_next(A, a, c, policy)
+                if na is None:
+                    continue
+                a2, a_skip = na
+                b2, b_skip = _b_next(B, b, c, policy)
+                v = (a2, b2)
+                self.edges.append((u, c, v, a_skip, b_skip))
+                if v not in self.parent:
+                    self.parent[v] = (u, c)
+                    dq.append(v)
         self.rev = defaultdict(list)
-        for u, c, v, _, _ in edges:
+        for u, _c, v, _, _ in self.edges:
             self.rev[v].append(u)
+        self.by_a = defaultdict(list)                    # state of A -> reachable pairs with that state
+        for n in self.parent:
+            self.by_a[n[0]].append(n)
 
-    def word_of(self, node):
+    def word_of(self, node) -> tuple:
         w = []
         while self.parent[node] is not None:
             node, c = self.parent[node]
             w.append(c)
         return tuple(reversed(w))
 
-    def dist_to(self, target) -> dict:
-        """Number of steps from every pair to `target` (backward BFS)."""
-        dist, dq = {target: 0}, deque([target])
-        while dq:
-            v = dq.popleft()
-            for u in self.rev[v]:
-                if u not in dist:
-                    dist[u] = dist[v] + 1
-                    dq.append(u)
-        return dist
+    def endings(self, q) -> dict:
+        """B state / BOT -> shortest history, over all histories of q."""
+        return {n[1]: self.word_of(n) for n in self.by_a.get(q, [])}
 
 
-def _strong(A, B, q, policy):
-    """BFS over the product A x B.  Histories = all words reaching a pair (q, *)."""
-    start = (A.start, B.start)
-    parent = {start: None}
-    edges = []
-    dq = deque([start])
-    while dq:
-        u = dq.popleft()
-        a, b = u
-        for c in A.sigma:
-            na = _a_next(A, a, c, policy)
-            if na is None:
+# ------------------------------------------------------------------------- Mapper
+@dataclass
+class _Analysis:
+    """Everything the two modes (every / existence) of one definition have in common."""
+    definition: str
+    policy: str
+    q: str
+    endings: dict
+    live: Live
+    n_pairs: Optional[int] = None
+    pairs_with_q: list = field(default_factory=list)
+    histories: list = field(default_factory=list)
+    n_histories: Optional[int] = None
+
+
+class Mapper:
+    """Analyses of one pair (A, B); the expensive parts are computed once and cached."""
+
+    def __init__(self, A, B, max_simple_nodes: Optional[int] = DEFAULT_MAX_SIMPLE_NODES):
+        """max_simple_nodes: limit of the search nodes of ONE enumeration of simple histories (one state and
+        one policy, or the whole all-states enumeration); 0 or None = no limit."""
+        self.A, self.B = A, B
+        if max_simple_nodes is not None and max_simple_nodes < 0:
+            raise ValueError("max_simple_nodes must be >= 0 (0 = no limit)")
+        self.max_simple_nodes = max_simple_nodes or None
+        self.b_order = {s: i for i, s in enumerate(B.states)}
+        self._reach = None
+        self._products = {}
+        self._simple_all = {}
+        self._analyses = {}
+
+    # --------------------------------------------------------------- shared pieces
+    @property
+    def reach_words(self) -> dict:
+        if self._reach is None:
+            self._reach = reachable_words(self.A)
+        return self._reach
+
+    def product(self, policy) -> Product:
+        if policy not in self._products:
+            self._products[policy] = Product(self.A, self.B, policy)
+        return self._products[policy]
+
+    def _can_reach(self, target) -> set:
+        """States of A from which `target` can be reached (backward search)."""
+        rev = defaultdict(list)
+        for (s, _c), t in self.A.delta.items():
+            rev[t].append(s)
+        can, stack = {target}, [target]
+        while stack:
+            v = stack.pop()
+            for u in rev[v]:
+                if u not in can:
+                    can.add(u)
+                    stack.append(u)
+        return can
+
+    # ---------------------------------------------------------------- strong
+    def _strong(self, q, policy, need_live) -> _Analysis:
+        prod = self.product(policy)
+        targets = prod.by_a.get(q, [])
+        endings = {n[1]: prod.word_of(n) for n in targets}
+        pairs = sorted(targets, key=lambda n: (len(prod.word_of(n)), self.b_order.get(n[1], -1)))
+        live = Live()
+        if need_live:
+            co, stack = set(targets), list(targets)           # pairs from which a pair (q, *) is reachable
+            while stack:
+                v = stack.pop()
+                for u in prod.rev[v]:
+                    if u not in co:
+                        co.add(u)
+                        stack.append(u)
+            live = Live(set(), set(), set(), set())
+            for u, c, v, a_skip, b_skip in prod.edges:
+                if v not in co:
+                    continue
+                live.a_states.update((u[0], v[0]))
+                if not a_skip:
+                    live.a_edges.add((u[0], c, v[0]))
+                if u[1] is not BOT:
+                    live.b_states.add(u[1])
+                if v[1] is not BOT:
+                    live.b_states.add(v[1])
+                    if u[1] is not BOT and not b_skip:
+                        live.b_edges.add((u[1], c, v[1]))
+            if self.A.start == q:                              # the empty word
+                live.a_states.add(q)
+                live.b_states.add(self.B.start)
+        return _Analysis(STRONG, policy, q, endings, live, n_pairs=len(prod.parent), pairs_with_q=pairs)
+
+    # ---------------------------------------------------------------- simple
+    def _simple_dfs(self, policy, target=None):
+        """Algorithm 2: depth-first enumeration of all simple runs of A (iterative).
+
+        target=None: records Cand^s(x) for EVERY state x -> returns {x: {y: shortest word}}.
+        target=q   : only the runs that end in q (a simple run stops at its first visit of q, and
+                     states that cannot reach q are not entered)
+                     -> endings, live parts, the first KEEP_HISTORIES histories, the number of histories."""
+        A, B = self.A, self.B
+        sigma = A.sigma
+        can = self._can_reach(target) if target is not None else None
+        ends = defaultdict(dict)
+        histories, n_histories = [], 0
+        live = Live(set(), set(), set(), set())
+        word, path = [], []                    # path: (a, letter, a2, b, b2, b_skipped)
+        marked = 0                             # path[:marked] is already in `live`
+        visited = {A.start}
+        nodes, limit = 1, self.max_simple_nodes
+        if target is None or A.start == target:
+            ends[A.start][B.start] = ()
+            if target is not None:
+                histories.append(((), B.start))
+                n_histories = 1
+                live.a_states.add(target)
+                live.b_states.add(B.start)
+        stack = [[A.start, B.start, 0]]
+        while stack:
+            frame = stack[-1]
+            a, b, i = frame
+            if i >= len(sigma) or (target is not None and a == target):
+                stack.pop()
+                visited.discard(a)
+                if path:
+                    path.pop()
+                    word.pop()
+                    if marked > len(path):
+                        marked = len(path)
                 continue
-            a2, a_skip = na
-            b2, b_skip = _b_next(B, b, c, policy)
-            v = (a2, b2)
-            edges.append((u, c, v, a_skip, b_skip))
-            if v not in parent:
-                parent[v] = (u, c)
-                dq.append(v)
-    prod = Product(parent, edges)
-
-    targets = [n for n in parent if n[0] == q]
-    outcomes = {n[1]: prod.word_of(n) for n in targets}
-
-    co, stack = set(targets), list(targets)
-    while stack:
-        v = stack.pop()
-        for u in prod.rev[v]:
-            if u not in co:
-                co.add(u)
-                stack.append(u)
-
-    live = Live(set(), set(), set(), set())
-    for u, c, v, a_skip, b_skip in edges:
-        if v not in co:
-            continue
-        live.a_states.update((u[0], v[0]))
-        if not a_skip:
-            live.a_edges.add((u[0], c, v[0]))
-        if u[1] is not BOT:
-            live.b_states.add(u[1])
-        if v[1] is not BOT:
-            live.b_states.add(v[1])
-            if u[1] is not BOT and not b_skip:
-                live.b_edges.add((u[1], c, v[1]))
-    if A.start == q:                      # the empty word
-        live.a_states.add(q)
-        live.b_states.add(B.start)
-    extra = dict(n_pairs=len(parent),
-                 pairs_with_q=sorted(targets, key=lambda n: (len(prod.word_of(n)), str(n[1]))))
-    return outcomes, live, extra, prod
-
-
-# ------------------------------------------------------------------------ simple
-def _is_simple(trace) -> bool:
-    seq = [trace.start] + [s[2] for s in trace.steps]
-    return len(set(seq)) == len(seq)
-
-
-def _search_simple(A, B, q, policy, target_b, dist):
-    """Shortest simple history of q that ends B in `target_b`, or None.
-
-    Iterative deepening DFS over simple runs of A.  `dist` (product distances to the target
-    pair) is an admissible bound: branches that cannot finish within the limit are cut."""
-    start = (A.start, B.start)
-    d0 = dist.get(start)
-    if d0 is None:
-        return None
-    nodes = 0
-
-    def dfs(a, b, visited, word, limit):
-        nonlocal nodes
-        nodes += 1
-        if nodes > MAX_SEARCH_NODES:
-            raise TooManyHistories(
-                "the exact search for simple histories became too large; "
-                "use --definition strong, or a smaller automaton")
-        if a == q:                         # a simple run must stop at its first visit of q
-            return tuple(word) if b == target_b else None
-        remaining = limit - len(word)
-        for c in A.sigma:
+            frame[2] = i + 1
+            c = sigma[i]
             a2 = A.delta.get((a, c))
-            if a2 is None or a2 in visited:
-                continue
-            b2, _ = _b_next(B, b, c, policy)
-            dd = dist.get((a2, b2))
-            if dd is None or dd + 1 > remaining:
-                continue
-            word.append(c)
-            visited.add(a2)
-            found = dfs(a2, b2, visited, word, limit)
-            visited.discard(a2)
-            word.pop()
-            if found is not None:
-                return found
-        return None
-
-    for limit in range(d0, len(A.states)):          # a simple run has at most |Q_A|-1 steps
-        found = dfs(A.start, B.start, {A.start}, [], limit)
-        if found is not None:
-            return found
-    return None
-
-
-def _simple_hybrid(A, B, q, policy, prod, strong_ends):
-    """Candidates come from the strong analysis; each is confirmed by a simple history."""
-    outcomes, notes = {}, []
-    order = sorted(strong_ends, key=lambda k: (len(strong_ends[k]), -1 if k is BOT else B.states.index(k)))
-    for b in order:
-        w = strong_ends[b]
-        if _is_simple(run_word(A, w, policy)):
-            outcomes[b] = w
-            notes.append((b, "shortest", w))
-            continue
-        found = _search_simple(A, B, q, policy, b, prod.dist_to((q, b)))
-        if found is None:
-            notes.append((b, "none", w))
-        else:
-            outcomes[b] = found
-            notes.append((b, "search", found))
-    return outcomes, notes
-
-
-def _simple_enumerate(A, B, q, policy, budget):
-    """List ALL simple histories (for explanations and the grey parts of pictures).
-
-    Returns None if more than `budget` DFS nodes would be needed."""
-    rev = defaultdict(list)
-    for (s, c), t in A.delta.items():
-        rev[t].append(s)
-    can, stack = {q}, [q]                 # states that can still reach q
-    while stack:
-        v = stack.pop()
-        for u in rev[v]:
-            if u not in can:
-                can.add(u)
-                stack.append(u)
-
-    outcomes, histories = {}, []
-    live = Live(set(), set(), set(), set())
-    nodes = 0
-
-    def mark(path):
-        live.a_states.add(q)
-        live.b_states.add(B.start)
-        for (a, c, a2, b, b2, b_skip) in path:
-            live.a_states.add(a)
-            live.a_edges.add((a, c, a2))
-            if b is not BOT:
-                live.b_states.add(b)
-                if b2 is not BOT:
-                    live.b_states.add(b2)
-                    if not b_skip:
-                        live.b_edges.add((b, c, b2))
-
-    def dfs(a, b, visited, word, path):
-        nonlocal nodes
-        nodes += 1
-        if nodes > budget:
-            raise _Budget
-        if a == q:
-            w = tuple(word)
-            histories.append((w, b))
-            if b not in outcomes or len(w) < len(outcomes[b]):
-                outcomes[b] = w
-            mark(path)
-            return
-        for c in A.sigma:
-            a2 = A.delta.get((a, c))
-            if a2 is None or a2 in visited or a2 not in can:
+            # in the lenient policy a skipped letter is a self-loop, i.e. a repeated state: never simple
+            if a2 is None or a2 in visited or (can is not None and a2 not in can):
                 continue
             b2, b_skip = _b_next(B, b, c, policy)
+            nodes += 1
+            if limit is not None and nodes > limit:
+                raise TooManyHistories(
+                    f"the enumeration of simple histories exceeded the limit of {limit:,} search nodes "
+                    "(deciding the simple criteria is coNP-complete, the search is exponential in the worst "
+                    "case); raise the limit with --max-simple-nodes (0 = no limit), use --definition strong "
+                    "or a smaller automaton")
             word.append(c)
             path.append((a, c, a2, b, b2, b_skip))
             visited.add(a2)
-            dfs(a2, b2, visited, word, path)
-            visited.discard(a2)
-            path.pop()
-            word.pop()
+            stack.append([a2, b2, 0])
+            if target is None or a2 == target:
+                d = ends[a2]
+                old = d.get(b2, None)
+                if old is None or len(word) < len(old):
+                    d[b2] = tuple(word)
+                if target is not None:
+                    n_histories += 1
+                    if len(histories) < KEEP_HISTORIES:
+                        histories.append((tuple(word), b2))
+                    for (pa, pc, pa2, pb, pb2, pskip) in path[marked:]:      # only the part not yet marked
+                        live.a_states.add(pa)
+                        live.a_states.add(pa2)
+                        live.a_edges.add((pa, pc, pa2))
+                        if pb is not BOT:
+                            live.b_states.add(pb)
+                            if pb2 is not BOT:
+                                live.b_states.add(pb2)
+                                if not pskip:
+                                    live.b_edges.add((pb, pc, pb2))
+                    marked = len(path)
+                    live.b_states.add(B.start)
+        if target is None:
+            return ends
+        return dict(ends.get(target, {})), live, histories, n_histories
 
-    try:
-        dfs(A.start, B.start, {A.start}, [], [])
-    except _Budget:
-        return None
-    return outcomes, live, dict(histories=histories, n_histories=len(histories))
+    def simple_endings_all(self, policy) -> dict:
+        """Cand^s(x) with shortest words for every state x of A (one enumeration, cached)."""
+        if policy not in self._simple_all:
+            self._simple_all[policy] = self._simple_dfs(policy, None)
+        return self._simple_all[policy]
 
+    def _simple(self, q, policy, need_live) -> _Analysis:
+        if need_live:
+            endings, live, histories, count = self._simple_dfs(policy, q)
+            return _Analysis(SIMPLE, policy, q, endings, live, histories=histories, n_histories=count)
+        endings = dict(self.simple_endings_all(policy).get(q, {}))
+        return _Analysis(SIMPLE, policy, q, endings, Live())
 
-# ---------------------------------------------------------------------- driver
-def analyze(A, B, q, definition=SIMPLE, policy=STRICT) -> Result:
-    if definition not in DEFINITION_NAMES or policy not in (STRICT, LENIENT):
-        raise ValueError("definition must be strong|simple|existence, policy must be strict|lenient")
-    if q not in A.states:
-        raise ValueError(f"state '{q}' does not exist in the old automaton "
-                         f"(states: {', '.join(A.states)})")
-    words = reachable_words(A)
-    res = Result(definition, policy, q, UNREACHABLE, reach_words=words)
+    # ---------------------------------------------------------------- results
+    def analysis(self, q, definition, policy, need_live=True) -> _Analysis:
+        key = (q, definition, policy)
+        an = self._analyses.get(key)
+        if an is None or (need_live and an.live.a_states is None):
+            an = (self._strong if definition == STRONG else self._simple)(q, policy, need_live)
+            self._analyses[key] = an
+        return an
 
-    if q not in words:
-        reach = set(words)
-        res.live = Live(a_states=reach,
-                        a_edges={(s, c, t) for (s, c), t in A.delta.items() if s in reach})
-        return res
-
-    if q not in A.accepting:               # H(q) is empty: histories must lie in L(A)
-        w = words[q]
-        res.verdict, res.reason = NO_MATCH, "q_not_accepting"
-        res.witnesses = [Witness(w, run_word(A, w, policy), None, None)]
-        return res
-
-    strong_ends, live_strong, extra, prod = _strong(A, B, q, policy)
-    res.n_pairs, res.pairs_with_q = extra["n_pairs"], extra["pairs_with_q"]
-    if definition in (STRONG, EXISTENCE):     # the same product search; only the quantifier differs
-        outcomes, res.live = strong_ends, live_strong
-    else:
-        res.strong_ends = dict(strong_ends)
-        outcomes, res.simple_notes = _simple_hybrid(A, B, q, policy, prod, strong_ends)
-        enum = _simple_enumerate(A, B, q, policy, ENUM_BUDGET)
-        if enum is None:                   # too many simple histories to list: show the strong parts
-            res.live, res.live_exact = live_strong, False
-        else:
-            e_out, res.live, e_extra = enum
-            assert {k: len(v) for k, v in e_out.items()} == {k: len(v) for k, v in outcomes.items()}, \
-                "internal error: hybrid search and full enumeration disagree"
-            res.histories, res.n_histories = e_extra["histories"], e_extra["n_histories"]
-    assert outcomes, "q is reachable and accepting, so a history must exist"
-
-    def witness(b_end):
-        w = outcomes[b_end]
-        return Witness(w, run_word(A, w, policy), run_word(B, w, policy), b_end)
-
-    states = [k for k in outcomes if k is not BOT]
-    states.sort(key=lambda k: (len(outcomes[k]), B.states.index(k)))
-    stuck = [witness(BOT)] if BOT in outcomes else []
-    res.candidates = states
-    res.non_accepting = [k for k in states if k not in B.accepting]
-
-    if definition == EXISTENCE:               # "exists": every state some history leads to is a candidate
-        if not states:                      # no history leads B anywhere: all of them get B stuck
-            res.witnesses, res.verdict = stuck, STUCK
+    def analyze(self, q, definition=SIMPLE, mode=EVERY, policy=STRICT, need_live=True) -> Result:
+        """Result of one criterion (definition, mode) under one policy for the state q of A."""
+        if definition not in DEFINITION_NAMES or mode not in MODE_NAMES or policy not in POLICY_NAMES:
+            raise ValueError("definition must be strong|simple, mode must be every|existence, "
+                             "policy must be strict|lenient")
+        A, B = self.A, self.B
+        if q not in A.states:
+            raise ValueError(f"state '{q}' does not exist in the old automaton "
+                             f"(states: {', '.join(A.states)})")
+        words = self.reach_words
+        res = Result(definition, mode, policy, q, UNREACHABLE, reach_words=words)
+        if q not in words:                                     # W_A(q) is empty: the cascade is not started
+            reach = set(words)
+            res.live = Live(a_states=reach,
+                            a_edges={(s, c, t) for (s, c), t in A.delta.items() if s in reach})
             return res
-        res.witnesses, res.ignored_stuck = [witness(k) for k in states], stuck
+
+        an = self.analysis(q, definition, policy, need_live)
+        res.endings, res.live = an.endings, an.live
+        res.n_pairs, res.pairs_with_q = an.n_pairs, an.pairs_with_q
+        res.histories, res.n_histories = an.histories, an.n_histories
+        if definition == SIMPLE:                               # what the simple definition leaves out
+            res.all_endings = self.product(policy).endings(q)
+        assert an.endings, "q is reachable, so it has a simple history and a history"
+
+        def witness(b_end):
+            w = an.endings[b_end]
+            return Witness(w, run_word(A, w, policy), run_word(B, w, policy), b_end)
+
+        states = sorted((k for k in an.endings if k is not BOT),
+                        key=lambda k: (len(an.endings[k]), self.b_order[k]))
+        stuck = [witness(BOT)] if BOT in an.endings else []
+        res.candidates = list(states)
+        if mode == EXISTENCE:                  # C = Cand \ {bot}: stuck histories lead nowhere
+            if not states:
+                res.verdict, res.witnesses = STUCK, stuck
+                return res
+            res.witnesses, res.ignored_stuck = [witness(k) for k in states], stuck
+        else:                                  # C = Cand: a history that makes B stuck breaks it
+            res.witnesses = stuck + [witness(k) for k in states]
+            if stuck:
+                res.verdict = STUCK
+                return res
         if len(states) >= 2:
             res.verdict = AMBIGUOUS
         else:
-            res.p = states[0]
-            if res.p in B.accepting:
-                res.verdict = UNIQUE
-            else:
-                res.verdict, res.reason = NO_MATCH, "b_rejects"
+            res.verdict, res.p = UNIQUE, states[0]
         return res
 
-    res.witnesses = stuck + [witness(k) for k in states]
-    if stuck:
-        res.verdict = STUCK
-    elif len(states) >= 2:
-        res.verdict = AMBIGUOUS
-    else:
-        res.p = states[0]
-        if res.p in B.accepting:
-            res.verdict = UNIQUE
-        else:
-            res.verdict, res.reason = NO_MATCH, "b_rejects"
-    return res
+    def analyze_many(self, q, definitions=DEFINITION_NAMES, modes=MODE_NAMES, policies=POLICY_NAMES,
+                     need_live=True) -> dict:
+        """{(definition, mode, policy): Result} for all requested combinations."""
+        return {(d, m, p): self.analyze(q, d, m, p, need_live)
+                for p in policies for d in definitions for m in modes}
 
 
-# ------------------------------------- relations: strong => simple => existence (never the other way)
-AGREE = "AGREE"                          # strong has at most one ending: simple must say the same
-SIMPLE_ADDS = "SIMPLE_ADDS"              # simple has a unique counterpart that strong does not have
-SAME_ENDINGS = "SAME_ENDINGS"            # both see the same endings, no unique counterpart in either
-SIMPLE_SEES_LESS = "SIMPLE_SEES_LESS"    # simple sees fewer endings but still no unique counterpart
-SAME_CANDIDATES = "SAME_CANDIDATES"      # the two modes list the same candidates
-EXISTENCE_ADDS = "EXISTENCE_ADDS"            # existence lists candidates that simple does not reach
-INCONSISTENT = "INCONSISTENT"            # impossible; would mean a bug
+def analyze(A, B, q, definition=SIMPLE, mode=EVERY, policy=STRICT) -> Result:
+    """One-off convenience wrapper around Mapper.analyze."""
+    return Mapper(A, B).analyze(q, definition, mode, policy)
 
 
-@dataclass
-class Relation:
-    """Relation of two results for the same state and policy; pair = (lower, higher) definition."""
-    pair: tuple
-    kind: str
-    lo: Result                           # result of pair[0]
-    hi: Result                           # result of pair[1]
-    extra: list = field(default_factory=list)   # Witnesses of what only strong (resp. only existence) sees
-    problem: str = ""
+# ---------------------------------------------------------------------- cascade
+# Regions of the Euler diagram of the formal text: the pattern of the criteria that give UNIQUE
+# (indices = positions in the cascade: 1 strong_every, 2 simple_every, 3 strong_existence, 4 simple_existence).
+EULER_REGIONS = {
+    frozenset((1, 2, 3, 4)): 1,
+    frozenset((2, 3, 4)): 2,
+    frozenset((2, 4)): 3,
+    frozenset((3, 4)): 4,
+    frozenset((4,)): 5,
+    frozenset((3,)): 6,
+    frozenset(): 0,
+}
+EULER_REGION_TEXT = {
+    1: "all four criteria give UNIQUE",
+    2: "all criteria but strong_every give UNIQUE: B gets stuck only on histories with cycles",
+    3: "simple_every and simple_existence give UNIQUE, strong_existence is AMBIGUOUS",
+    4: "strong_existence and simple_existence give UNIQUE, simple_every does not: B gets stuck on some "
+       "simple history, and all histories that B can read lead to the same state",
+    5: "only simple_existence gives UNIQUE: B gets stuck on some simple histories, and histories with "
+       "cycles lead B to other states",
+    6: "only strong_existence gives UNIQUE: B cannot read any simple history of the state, so the "
+       "answer rests on histories with cycles only",
+    0: "no criterion gives UNIQUE (outside all circles of the Euler diagram)",
+}
 
 
-def outcome_set(r: Result) -> set:
-    """The endings O(q) of all histories: B-states, None = "B is stuck". Empty if there is no history."""
-    if r.verdict == UNREACHABLE or (r.verdict == NO_MATCH and r.reason == "q_not_accepting"):
-        return set()
-    return {w.b_state for w in r.witnesses}
+def euler_region(results: dict) -> Optional[int]:
+    """Region (1..6, or 0 = outside) of the Euler diagram of the formal text for ONE state and ONE policy.
+
+    ``results`` maps (definition, mode) -> Result and must contain all four criteria.  None for an
+    unreachable state, and None for a pattern that the formal text proves impossible (a bug)."""
+    if any(dm not in results for dm in CASCADE_ORDER):
+        raise ValueError("the Euler region needs all four criteria")
+    if results[CASCADE_ORDER[0]].verdict == UNREACHABLE:
+        return None
+    pattern = frozenset(i for i, dm in enumerate(CASCADE_ORDER, 1) if results[dm].verdict == UNIQUE)
+    return EULER_REGIONS.get(pattern)
 
 
-def candidate_set(r: Result) -> set:
-    """B-states that some history (of the kind this result looks at) leads to; "stuck" is not a state."""
-    return {w.b_state for w in r.witnesses if w.b_trace is not None and w.b_state is not None}
+def run_cascade(results: dict, policy: str = None) -> Cascade:
+    """The cascade strong_every -> simple_every -> strong_existence -> simple_existence.
+
+    ``results`` maps (definition, mode) -> Result for ONE state and ONE policy and must contain
+    all four criteria.  The first criterion with the outcome UNIQUE decides; if there is none, the
+    outcome of the last criterion (simple_existence) is reported.  An unreachable state gets
+    UNREACHABLE at once (the cascade is not started)."""
+    missing = [criterion_name(*dm) for dm in CASCADE_ORDER if dm not in results]
+    if missing:
+        raise ValueError(f"the cascade needs all four criteria, missing: {', '.join(missing)}")
+    first = results[CASCADE_ORDER[0]]
+    policy = policy or first.policy
+    if first.verdict == UNREACHABLE:
+        return Cascade(policy, first.q, UNREACHABLE)
+    region = euler_region(results)
+    steps = []
+    for dm in CASCADE_ORDER:
+        r = results[dm]
+        steps.append(r)
+        if r.verdict == UNIQUE:
+            return Cascade(policy, r.q, UNIQUE, r.p, [r.p], r.criterion, steps, region)
+    last = steps[-1]
+    return Cascade(policy, last.q, last.verdict, None, list(last.candidates), None, steps, region)
 
 
-def _same_query(a: Result, b: Result, da: str, db: str):
-    assert (a.definition, b.definition) == (da, db) and a.q == b.q and a.policy == b.policy, \
-        "results must be for the same state and policy"
+# ------------------------------------------------- relations between the criteria
+def _states_of(r: Result) -> set:
+    return set(r.candidates)
 
 
-def compare_strong_simple(rs: Result, ri: Result) -> Relation:
-    """Relation between the strong result ``rs`` and the simple result ``ri``.
+def check_relations(results: dict) -> list:
+    """Facts from the formal text that must hold for the results of ONE state and ONE policy.
 
-    Guaranteed by the theory (violations are reported as INCONSISTENT):
-      * O_simple is a subset of O_strong;
-      * if strong has at most one ending, simple gives exactly the same answer
-        (in particular p ~strong q  implies  p ~simple q);
-    what may differ: simple can have a unique counterpart where strong has several endings."""
-    _same_query(rs, ri, STRONG, SIMPLE)
-    pair = (STRONG, SIMPLE)
-    o_s, o_i = outcome_set(rs), outcome_set(ri)
-    only = [w for w in rs.witnesses if w.b_trace is not None and w.b_state not in o_i]
+    ``results``: {(definition, mode): Result} (any subset of the four criteria).  Returns the list of
+    violated facts (empty = consistent); a non-empty list means a bug.  With C1..C4 the candidate sets of
+    strong_every, simple_every, strong_existence, simple_existence and U_i the states for which criterion i
+    gives UNIQUE:
+      * C2 is a subset of C1;  C3 = C1 \\ {bot};  C4 = C2 \\ {bot}  (hence C4 is a subset of C3);
+      * U1 is a subset of U2, U3, U4  (strong_every UNIQUE p => every other criterion gives UNIQUE p);
+      * U2 is a subset of U4  (simple_every UNIQUE p => simple_existence UNIQUE p);
+      * C3 = {p}  =>  C4 is {p} or empty: simple_existence is UNIQUE p or STUCK, never AMBIGUOUS;
+      * simple_every AMBIGUOUS  =>  simple_existence AMBIGUOUS with the same states and strong_existence
+        AMBIGUOUS; simple_existence AMBIGUOUS  =>  strong_existence AMBIGUOUS;
+      * all UNIQUE results coincide: two criteria never give different states;
+      * the pattern of UNIQUE criteria is one of the six regions of the Euler diagram, or empty."""
+    bad = []
+    rs = {r.criterion: r for r in results.values()}
+    c1, c2 = rs.get("strong_every"), rs.get("simple_every")
+    c3, c4 = rs.get("strong_existence"), rs.get("simple_existence")
+    if any(r.verdict == UNREACHABLE for r in rs.values()):
+        if any(r.verdict != UNREACHABLE for r in rs.values()):
+            bad.append("some criteria say UNREACHABLE and others do not")
+        return bad
+    ends = lambda r: set(r.endings)                                                      # noqa: E731
+    no_bot = lambda r: {y for y in r.endings if y is not BOT}                            # noqa: E731
+    if c1 and c2 and not ends(c2) <= ends(c1):
+        bad.append("C2 is not a subset of C1: simple histories lead B to endings that no history leads to")
+    if c1 and c3 and (no_bot(c1) != _states_of(c3) or ends(c1) != ends(c3)):
+        bad.append("C3 differs from C1 without the sink")
+    if c2 and c4 and (no_bot(c2) != _states_of(c4) or ends(c2) != ends(c4)):
+        bad.append("C4 differs from C2 without the sink")
+    if c3 and c4 and not _states_of(c4) <= _states_of(c3):
+        bad.append("C4 is not a subset of C3")
 
-    def bad(msg):
-        return Relation(pair, INCONSISTENT, rs, ri, only, msg)
-
-    if not o_i <= o_s:
-        return bad(f"simple sees endings {sorted(map(str, o_i - o_s))} that strong does not see")
-    if len(o_s) <= 1:                                    # nothing for simple to filter out
-        if rs.signature() != ri.signature() or o_s != o_i:
-            return bad(f"strong says {rs.signature()}, but simple says {ri.signature()}")
-        return Relation(pair, AGREE, rs, ri)
-    if ri.verdict == UNIQUE:
-        return Relation(pair, SIMPLE_ADDS, rs, ri, only)
-    return Relation(pair, SAME_ENDINGS if o_i == o_s else SIMPLE_SEES_LESS, rs, ri, only)
-
-
-def compare_simple_existence(ri: Result, rx: Result) -> Relation:
-    """Relation between the simple result ``ri`` and the existence result ``rx``.
-
-    Guaranteed: every state that a simple history leads to is a candidate of existence (so a state
-    p ~simple q is always among the candidates); existence may list more, namely the endings of
-    histories that repeat a state of A (``extra``)."""
-    _same_query(ri, rx, SIMPLE, EXISTENCE)
-    pair = (SIMPLE, EXISTENCE)
-    c_i, c_r = candidate_set(ri), candidate_set(rx)
-    only = [w for w in rx.witnesses if w.b_trace is not None and w.b_state not in c_i]
-    if not c_i <= c_r:
-        return Relation(pair, INCONSISTENT, ri, rx, only,
-                        f"simple reaches {sorted(map(str, c_i - c_r))}, which existence does not list")
-    return Relation(pair, SAME_CANDIDATES if c_i == c_r else EXISTENCE_ADDS, ri, rx, only)
-
-
-def compare_strong_existence(rs: Result, rx: Result) -> Relation:
-    """strong and existence run the same product search, so they list the same states; existence differs
-    only by ignoring histories on which B gets stuck.  Hence, unless strong says STUCK, both give the
-    same answer, and strong UNIQUE p  gives  existence UNIQUE p."""
-    _same_query(rs, rx, STRONG, EXISTENCE)
-    pair = (STRONG, EXISTENCE)
-    if candidate_set(rs) != candidate_set(rx):
-        return Relation(pair, INCONSISTENT, rs, rx, [], "strong and existence list different states")
-    if rs.verdict != STUCK and rs.signature() != rx.signature():
-        return Relation(pair, INCONSISTENT, rs, rx, [],
-                        f"strong says {rs.signature()}, but existence says {rx.signature()}")
-    return Relation(pair, SAME_CANDIDATES, rs, rx, [])
-
-
-def compare_all(results: dict, policy: str) -> list:
-    """All checkable relations for one policy; results = {(definition, policy): Result}."""
-    rs, ri, rx = (results.get((d, policy)) for d in (STRONG, SIMPLE, EXISTENCE))
-    rels = []
-    if rs and ri:
-        rels.append(compare_strong_simple(rs, ri))
-    if ri and rx:
-        rels.append(compare_simple_existence(ri, rx))
-    if rs and rx:
-        rels.append(compare_strong_existence(rs, rx))
-    return rels
+    uniq = {r.criterion: r.p for r in rs.values() if r.verdict == UNIQUE}
+    if len(set(uniq.values())) > 1:
+        bad.append("two criteria give different unique states: "
+                   + ", ".join(f"{c} -> {p}" for c, p in uniq.items()))
+    if c1 and c1.verdict == UNIQUE:
+        for r in rs.values():
+            if r.verdict != UNIQUE or r.p != c1.p:
+                bad.append(f"strong_every says UNIQUE {c1.p}, but {r.criterion} says {r.signature()}")
+    if c2 and c4 and c2.verdict == UNIQUE and (c4.verdict != UNIQUE or c4.p != c2.p):
+        bad.append(f"simple_every says UNIQUE {c2.p}, but simple_existence says {c4.signature()}")
+    if c3 and c4 and c3.verdict == UNIQUE and c4.verdict not in (UNIQUE, STUCK):
+        bad.append(f"strong_existence says UNIQUE {c3.p}, but simple_existence says {c4.signature()}")
+    if c2 and c2.verdict == AMBIGUOUS:
+        if c4 and (c4.verdict != AMBIGUOUS or _states_of(c4) != _states_of(c2)):
+            bad.append(f"simple_every says {c2.signature()}, but simple_existence says {c4.signature()}")
+        if c3 and c3.verdict != AMBIGUOUS:
+            bad.append(f"simple_every is AMBIGUOUS, but strong_existence says {c3.signature()}")
+    if c3 and c4 and c4.verdict == AMBIGUOUS and c3.verdict != AMBIGUOUS:
+        bad.append(f"simple_existence is AMBIGUOUS, but strong_existence says {c3.signature()}")
+    if all(dm in results for dm in CASCADE_ORDER) and euler_region(results) is None:
+        bad.append("the pattern of UNIQUE criteria is not one of the regions of the Euler diagram")
+    return bad

@@ -1,0 +1,4 @@
+start: s0
+s0 -a-> s1
+s0 -b-> s1
+s1 -c-> s0

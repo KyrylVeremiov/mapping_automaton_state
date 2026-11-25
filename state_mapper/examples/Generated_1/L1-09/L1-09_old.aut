@@ -1,0 +1,3 @@
+name: L1-09 - old automaton
+start: s
+s -pay-> q

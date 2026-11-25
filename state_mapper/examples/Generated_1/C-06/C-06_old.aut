@@ -1,0 +1,7 @@
+name: C-06 - old automaton
+start: new
+new -pay-> paid
+new -cancel-> cancelled
+paid -pay-> paid
+paid -cancel-> cancelled
+cancelled -pay,cancel-> cancelled

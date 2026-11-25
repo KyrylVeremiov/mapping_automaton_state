@@ -1,0 +1,17 @@
+{
+  "title": "State mapping: old automaton A -> new automaton B",
+  "description": "The extra states of B are only reachable through words that already leave A for the trap, so s2 has a unique counterpart.",
+  "current_state_in_old_automaton": "s2",
+  "expect": {
+    "strong_every/strict": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "strong_existence/strict": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "simple_existence/strict": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "strong_every/lenient": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "simple_every/lenient": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "strong_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "simple_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["S2"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["S2"], "decided_by": "strong_every"},
+    "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["S2"], "decided_by": "strong_every"}
+  }
+}

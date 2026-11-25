@@ -1,0 +1,6 @@
+name: T-03 - old automaton
+start: s
+s -a-> x
+s -b-> err
+x -a,b-> x
+err -a,b-> err

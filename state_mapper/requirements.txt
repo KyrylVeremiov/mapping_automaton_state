@@ -1,4 +1,5 @@
 # Python packages used by state_mapper.
 # They are checked (and installed with pip if missing) automatically before every run,
 # see environment.py.  Install by hand:  python -m pip install -r requirements.txt
+# Pillow puts the table picture (--visualize grid) together.
 Pillow>=9.0.0

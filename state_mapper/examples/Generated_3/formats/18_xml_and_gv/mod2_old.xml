@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- a generic XML layout (JFLAP .jff files are read as well): states with id/initial, transitions with from/to/label -->
+<automaton name="a mod 2">
+  <alphabet><symbol>a</symbol><symbol>b</symbol></alphabet>
+  <states>
+    <state id="q0" initial="true"/>
+    <state id="q1"/>
+  </states>
+  <transitions>
+    <transition from="q0" to="q1" label="a"/>
+    <transition from="q1" to="q0" label="a"/>
+    <transition from="q0" to="q0" label="b"/>
+    <transition from="q1" to="q1" label="b"/>
+  </transitions>
+</automaton>

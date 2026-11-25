@@ -1,0 +1,81 @@
+{
+  "title": "An early split persists along the whole chain",
+  "description": "Legacy example pattern: an early split persists along the whole chain",
+  "current_state_in_old_automaton": "shipped",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "simple_every/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "strong_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "insured",
+        "n_shipped"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "insured",
+        "n_shipped"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ],
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "e_shipped",
+        "n_shipped"
+      ],
+      "decided_by": null
+    }
+  }
+}

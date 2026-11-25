@@ -1,0 +1,8 @@
+name: L3-01 - new automaton
+start: new
+new -pay-> paid
+paid -pack-> packed
+packed -ship-> shipped
+shipped -deliver-> delivered
+new -cancel-> cancelled
+paid -refund-> cancelled

@@ -1,0 +1,17 @@
+{
+  "title": "State mapping: old automaton A -> new automaton B",
+  "description": "A merges different histories into S2, B keeps them apart. The strong criteria see the history 'a a a b a a' (it repeats states of A) and say AMBIGUOUS; the simple criteria look only at the simple history 'a a' and are UNIQUE. This is the example of the formal text; both policies: Euler region 3.",
+  "current_state_in_old_automaton": "S2",
+  "expect": {
+    "strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["e", "s2"]},
+    "simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["s2"]},
+    "strong_existence/strict": {"verdict": "AMBIGUOUS", "possible_states": ["e", "s2"]},
+    "simple_existence/strict": {"verdict": "UNIQUE", "possible_states": ["s2"]},
+    "strong_every/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["e", "s2"]},
+    "simple_every/lenient": {"verdict": "UNIQUE", "possible_states": ["s2"]},
+    "strong_existence/lenient": {"verdict": "AMBIGUOUS", "possible_states": ["e", "s2"]},
+    "simple_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["s2"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["s2"], "decided_by": "simple_every"},
+    "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["s2"], "decided_by": "simple_every"}
+  }
+}

@@ -1,0 +1,3 @@
+name: L1-07 - old automaton
+start: s
+s -a-> x

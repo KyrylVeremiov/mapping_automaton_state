@@ -1,0 +1,6 @@
+name: W-05 - new automaton
+start: s2
+s2 -a-> x2
+s2 -b-> y2
+x2 -*-> p
+y2 -*-> p

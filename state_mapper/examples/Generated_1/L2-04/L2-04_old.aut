@@ -1,0 +1,4 @@
+name: L2-04 - old automaton
+start: s
+s -a-> q
+q -b-> q

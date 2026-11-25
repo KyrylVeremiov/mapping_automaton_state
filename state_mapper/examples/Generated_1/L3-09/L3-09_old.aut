@@ -1,0 +1,6 @@
+name: L3-09 - old automaton
+start: idle
+idle -connect-> connecting
+connecting -fail-> connecting
+connecting -ok-> connected
+connected -close-> idle

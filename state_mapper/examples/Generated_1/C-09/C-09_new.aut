@@ -1,0 +1,12 @@
+name: C-09 - new automaton
+start: s
+s -a-> x
+s -b-> y
+s -c-> s
+x -a,b-> x
+x -c-> p
+y -a,b-> y
+y -c-> trap
+p -a,b-> p
+p -c-> s
+trap -a,b,c-> trap

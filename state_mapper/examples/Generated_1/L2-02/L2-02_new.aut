@@ -1,0 +1,7 @@
+name: L2-02 - new automaton
+start: s2
+s2 -a-> x2
+s2 -b-> y2
+x2 -c-> p1
+y2 -c-> p2
+p1 -d-> t

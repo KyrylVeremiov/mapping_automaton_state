@@ -1,0 +1,13 @@
+{
+  "title": "Suffix naming: stuck_old.json + stuck_new.dot",
+  "description": "Any name before _old / _new is fine and the two files may have different formats. Same behaviour as example 04: strict gives STUCK, lenient skips the letter.",
+  "state": "s2",
+  "expect": {
+    "strong/strict": "STUCK",
+    "strong/lenient": "UNIQUE t1",
+    "simple/strict": "STUCK",
+    "simple/lenient": "UNIQUE t1",
+    "existence/strict": "STUCK",
+    "existence/lenient": "UNIQUE t1"
+  }
+}

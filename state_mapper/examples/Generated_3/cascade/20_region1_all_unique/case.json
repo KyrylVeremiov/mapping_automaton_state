@@ -1,0 +1,17 @@
+{
+  "title": "Euler region 1: all four criteria give UNIQUE",
+  "description": "A has no cycles and B reads every history of s2 (the word 'a b'), so all criteria give UNIQUE t2. Both policies: region 1 (in the lenient policy A and B, being the same chain, skip the same letters).",
+  "current_state_in_old_automaton": "s2",
+  "expect": {
+    "strong_every/strict": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "strong_existence/strict": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "simple_existence/strict": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "strong_every/lenient": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "simple_every/lenient": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "strong_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "simple_existence/lenient": {"verdict": "UNIQUE", "possible_states": ["t2"]},
+    "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["t2"], "decided_by": "strong_every"},
+    "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["t2"], "decided_by": "strong_every"}
+  }
+}

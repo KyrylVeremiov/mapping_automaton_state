@@ -1,0 +1,7 @@
+name: L3-14 - old automaton
+start: s
+s -a-> x
+s -b-> y
+x -c-> m
+y -c-> m
+m -d-> q

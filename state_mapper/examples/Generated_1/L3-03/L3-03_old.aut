@@ -1,0 +1,5 @@
+name: L3-03 - old automaton
+start: new
+new -assign-> work
+work -finish-> done
+done -reopen-> work

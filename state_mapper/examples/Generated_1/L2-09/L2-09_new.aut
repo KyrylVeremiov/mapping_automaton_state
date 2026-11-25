@@ -1,0 +1,7 @@
+name: L2-09 - new automaton
+start: empty
+empty -id-> got_id
+empty -addr-> got_addr
+got_id -addr-> both_id_first
+got_addr -id-> both_addr_first
+both_addr_first -audit-> audited

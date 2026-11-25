@@ -1,0 +1,4 @@
+start: t0
+t0 -a-> t1
+t1 -c-> t2
+t2 -a-> t3

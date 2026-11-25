@@ -1,0 +1,7 @@
+# s1 has the simple history 'a' and the non-simple histories 'b a a', 'b a b a a', ...
+name: A
+alphabet: a b
+start: s0
+s0 -a-> s1
+s0 -b-> s2
+s2 -a-> s0

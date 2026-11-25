@@ -1,154 +1,146 @@
 #!/usr/bin/env python3
-"""Run the examples from the ``examples`` folder.
+"""Run all the examples from the folder ``examples/``.
 
-    python run_examples.py                       # all examples; the default is the same as for map_state.py:
-                                                 #   --definition all --policy all --mode explain --visualize
-    python run_examples.py 02 07                 # only examples whose folder name starts with / contains this
-    python run_examples.py --definition simple --policy strict --mode short   # a quick, compact run
-    python run_examples.py --picture grid        # only the 3x2 table picture per example
-    python run_examples.py --no-visualize
-    python run_examples.py 02 --all-states       # table: strong | simple | existence for every state of A
+    python run_examples.py                     # every example, everything (all criteria, policies, pictures)
+    python run_examples.py 02 cascade          # only the examples whose folder name / path matches
+    python run_examples.py --folder_name 02_c03_parity  # exact folder name (all matching paths)
+    python run_examples.py --visualize grid    # the same options as map_state.py
+    python run_examples.py --all-states        # the table for all states of A instead of one state
 
-An example is a folder with  old.<ext>, new.<ext>  (any supported format: .json .dot .jff .fsm .aut)
-and  case.json:
-    {"title": "...", "description": "...", "state": "<current state of A>",
-     "expect": {"strong/strict": "UNIQUE odd", "simple/lenient": "AMBIGUOUS e s2",
-                "existence/strict": "AMBIGUOUS e s2", ...}}                                   (expect is optional)
+An example is a folder with exactly three files:
+    <name>_old.<ext>    the old automaton A
+    <name>_new.<ext>    the new automaton B
+    case.json           the description (see casefile.py); only "current_state_in_old_automaton" is required
+Folders may be nested to any depth: the program goes down to the folders that hold these files.
+A wrong example (an empty or invalid case.json, a missing or a doubled file, an empty folder, ...) is an
+error: all such problems are listed and nothing is run.
 
-Programmatic use:  run_one_example("02_tricky_ambiguous")     # the same defaults as above
+The results are saved to  images/<the same path as in examples/>/  :
+the pictures and the text report  <folder>__report.txt  (or <folder>__all_states.txt).
+Exit code: 0 all good, 1 an expectation of a case.json failed (or an inconsistency was found), 2 error.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
 import environment
 from automaton import AutomatonError
-from map_state import DEFINITIONS, MODES, PICTURE_KINDS, POLICIES, parse_pictures, solve, solve_all_states
-from mapping import INCONSISTENT, TooManyHistories
+from casefile import CaseError, discover_examples, load_case, select_examples
+from formats import FORMATS
+from map_state import (DEFINITIONS, MODES, PICTURE_KINDS, POLICIES, Tee, add_limit_option, parse_visualize,
+                       solve, solve_all_states)
+from mapping import TooManyHistories
 
 ROOT = Path(__file__).resolve().parent
 EXAMPLES_DIR = ROOT / "examples"
 IMAGES_DIR = ROOT / "images"
 
 
-def list_examples(examples_dir=EXAMPLES_DIR) -> list:
-    return sorted(p for p in Path(examples_dir).iterdir() if (p / "case.json").is_file())
-
-
-def find_example(name, examples_dir=EXAMPLES_DIR) -> Path:
-    """Folder path, exact folder name, or a unique prefix / substring of a folder name."""
-    p = Path(name)
-    if (p / "case.json").is_file():
-        return p
-    items = list_examples(examples_dir)
-    for pred in (lambda d: d.name == name, lambda d: d.name.startswith(name), lambda d: name in d.name):
-        hits = [d for d in items if pred(d)]
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise ValueError(f"'{name}' is ambiguous: {', '.join(d.name for d in hits)}")
-    raise ValueError(f"no example '{name}' in {examples_dir}")
-
-
-def _automaton_file(folder: Path, case: dict, key: str) -> Path:
-    """case.json may name the file ("old": "x.json"); otherwise the single old.* / new.* file is used."""
-    if case.get(key):
-        return folder / case[key]
-    hits = sorted(p for p in folder.glob(f"{key}.*") if p.suffix.lower() != ".png")
-    if len(hits) != 1:
-        raise ValueError(f"{folder.name}: expected exactly one file {key}.<ext>, found {len(hits)}")
-    return hits[0]
-
-
-def _norm(expected: str) -> str:
-    head, *rest = expected.split()
-    return " ".join([head.upper()] + sorted(rest))
-
-
-def run_one_example(name, definition="all", policy="all", mode="explain", visualize=True,
-                    examples_dir=EXAMPLES_DIR, images_dir=IMAGES_DIR, out=print, picture="all",
-                    all_states=False) -> dict:
-    """Run one example.
-
-    definition: strong | simple | existence | strong_and_simple | all
-    policy    : strict | lenient | strict_and_lenient | all
-    mode      : short | explain          (visualize: save pictures to images_dir)
-    picture   : 'all' or a comma separated list of separate, combined, grid (with several modes:
-                one picture per mode / one picture with all modes / one table of pictures)
-    all_states: print the table "strong | simple | existence" for every state of A instead of the query
-    Returns {"example", "checks": [(combo, signature, expected|None, ok|None)],
-             "relations": number of comparisons of the definitions, "inconsistent": how many of them failed}.
-    With several definitions "relation" blocks are printed (strong UNIQUE p implies simple UNIQUE p;
-    every state a simple history leads to is a candidate of existence; never the other way round).
-    """
-    folder = find_example(name, examples_dir)
-    case = json.loads((folder / "case.json").read_text(encoding="utf-8"))
-    state = case["state"]
-    out("=" * 78)
-    out(f"Example {folder.name}: {case.get('title', '')}")
-    if case.get("description"):
-        out(f"  {case['description']}")
-    old_file, new_file = _automaton_file(folder, case, "old"), _automaton_file(folder, case, "new")
-    out(f"  old: {old_file.name}   new: {new_file.name}   current state of A: {state}")
-    rels = []
-    if all_states:
-        solve_all_states(old_file, new_file, policy, mode, out=out, relations=rels)
-        return {"example": folder.name, "checks": [], "relations": len(rels),
-                "inconsistent": sum(r.kind == INCONSISTENT for r in rels)}
-    results = solve(old_file, new_file, state, definition, policy, mode, visualize, images_dir,
-                    label=folder.name, title=case.get("title"), out=out, picture=picture, relations=rels)
-    checks = []
-    for d, p, r, _image in results:
-        combo = f"{d}/{p}"
-        expected = case.get("expect", {}).get(combo)
-        ok = None if expected is None else (_norm(expected) == r.signature())
-        checks.append((combo, r.signature(), expected, ok))
-        if ok is False:
-            out(f"    !! MISMATCH [{combo}]: expected '{_norm(expected)}', got '{r.signature()}'")
-    return {"example": folder.name, "checks": checks, "relations": len(rels),
-            "inconsistent": sum(r.kind == INCONSISTENT for r in rels)}
+def run_example(example, images_root, args, out=print):
+    """Run one example folder.  Returns (Solved, report text); raises on errors in the example."""
+    case = load_case(example.case)
+    for w in case.warnings:
+        out(f"warning: {w}")
+    folder = Path(images_root) / example.rel
+    label = example.path.name
+    tee = Tee(out)
+    if args.all_states:
+        solved = solve_all_states(example.old, example.new, args.definition, args.mode, args.policy,
+                                  args.fmt, out=tee, title=case.title or None,
+                                  max_simple_nodes=args.max_simple_nodes)
+        report = folder / f"{label}__all_states.txt"
+    else:
+        solved = solve(example.old, example.new, case.state, args.definition, args.mode, args.policy,
+                       args.visualize, folder, label=label, fmt=args.fmt, out=tee, case=case,
+                       max_simple_nodes=args.max_simple_nodes)
+        report = folder / f"{label}__report.txt"
+    folder.mkdir(parents=True, exist_ok=True)
+    report.write_text(tee.text(), encoding="utf-8")
+    return solved
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("examples", nargs="*", help="examples to run (default: all)")
-    ap.add_argument("--definition", choices=DEFINITIONS, default="all")
-    ap.add_argument("--policy", choices=POLICIES, default="all")
-    ap.add_argument("--mode", choices=MODES, default="explain")
-    ap.add_argument("--visualize", dest="visualize", action="store_true", default=True)
-    ap.add_argument("--no-visualize", dest="visualize", action="store_false")
-    ap.add_argument("--picture", type=parse_pictures, default=PICTURE_KINDS, metavar="KINDS",
-                    help="all (default) or a comma separated list of: separate, combined, grid")
-    ap.add_argument("--all-states", action="store_true",
-                    help="for every example: table strong | simple | existence for all states of A (no pictures)")
-    ap.add_argument("--no-install", action="store_true",
-                    help="do not install missing Python packages automatically")
-    ap.add_argument("--examples-dir", default=str(EXAMPLES_DIR))
-    ap.add_argument("--images-dir", default=str(IMAGES_DIR))
-    args = ap.parse_args(argv)
-    if args.visualize and not args.all_states:      # the packages are only needed for pictures
-        environment.ensure_requirements(skip=True if args.no_install else None)
-
     try:
-        names = args.examples or [d.name for d in list_examples(args.examples_dir)]
-        runs = [run_one_example(n, args.definition, args.policy, args.mode, args.visualize,
-                                args.examples_dir, args.images_dir, picture=args.picture,
-                                all_states=args.all_states) for n in names]
-    except (AutomatonError, ValueError, TooManyHistories) as e:
+        sys.stdout.reconfigure(errors="replace")
+        sys.stderr.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("filters", nargs="*", metavar="EXAMPLE",
+                    help="run only the examples whose path or folder name matches (default: all)")
+    ap.add_argument("--folder_name", "--folder-name", dest="folder_name", metavar="NAME_OR_PATH",
+                    help="run examples in folders matching this name or path (default: all)")
+    ap.add_argument("--definition", choices=list(DEFINITIONS), default="all")
+    ap.add_argument("--mode", choices=list(MODES), default="all")
+    ap.add_argument("--policy", choices=list(POLICIES), default="all")
+    ap.add_argument("--visualize", type=parse_visualize, default=PICTURE_KINDS, metavar="KINDS",
+                    help="all (default), none, or a comma separated list of: separate, combined, grid")
+    ap.add_argument("--format", choices=FORMATS, default="auto", dest="fmt")
+    ap.add_argument("--all-states", action="store_true", help="table for all states of A instead of one state")
+    ap.add_argument("--examples-dir", default=str(EXAMPLES_DIR), help="folder with the examples")
+    ap.add_argument("--images-dir", default=str(IMAGES_DIR), help="folder for the results")
+    ap.add_argument("--no-install", action="store_true", help="do not install missing Python packages")
+    add_limit_option(ap)
+    args = ap.parse_args(argv)
+    if args.all_states:
+        args.visualize = ()
+
+    environment.ensure_requirements(skip=True if args.no_install else None)    # before every run
+    try:
+        examples, errors = discover_examples(args.examples_dir)
+        if errors:
+            print(f"error: {len(errors)} problem(s) in {args.examples_dir}:", file=sys.stderr)
+            for e in errors:
+                print(f"  - {e}", file=sys.stderr)
+            return 2
+        if not examples:
+            print(f"error: no examples found in {args.examples_dir}", file=sys.stderr)
+            return 2
+        if args.folder_name is not None:
+            folder_filter = args.folder_name.replace("\\", "/").strip("/")
+            if not folder_filter:
+                raise CaseError("--folder_name needs a non-empty folder name or path")
+            root_name = Path(args.examples_dir).name
+            root_prefix = root_name + "/"
+            if folder_filter.lower().startswith(root_prefix.lower()):
+                folder_filter = folder_filter[len(root_prefix):]
+            exact_name = [ex for ex in examples if ex.path.name == folder_filter]
+            if exact_name and "/" not in folder_filter:
+                examples = exact_name
+            else:
+                examples = select_examples(examples, [folder_filter])
+        examples = select_examples(examples, args.filters)
+    except CaseError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    checks = [c for run in runs for c in run["checks"] if c[3] is not None]
-    bad = [c for c in checks if not c[3]]
-    print("=" * 78)
-    n_rel, n_bad_rel = sum(r["relations"] for r in runs), sum(r["inconsistent"] for r in runs)
-    print(f"{len(runs)} example(s) run; {len(checks) - len(bad)}/{len(checks)} checks against 'expect' passed.")
-    if n_rel:
-        print(f"relations strong -> simple -> existence: {n_rel - n_bad_rel}/{n_rel} comparisons consistent "
-              "(strong UNIQUE p => simple UNIQUE p => p is a candidate of existence).")
-    return 1 if (bad or n_bad_rel) else 0
+
+    failed, errored, checked, passed = [], [], 0, 0
+    for i, ex in enumerate(examples, 1):
+        print(f"\n######## [{i}/{len(examples)}] {ex.rel.as_posix()}")
+        try:
+            solved = run_example(ex, args.images_dir, args)
+        except (AutomatonError, CaseError, ValueError, TooManyHistories) as e:
+            print(f"error in {ex.rel.as_posix()}: {e}", file=sys.stderr)
+            errored.append(ex.rel.as_posix())
+            continue
+        checked += len(solved.checks)
+        passed += sum(c.ok for c in solved.checks)
+        if not solved.ok:
+            failed.append(ex.rel.as_posix())
+
+    print("\n" + "=" * 78)
+    print(f"{len(examples)} example(s): {len(examples) - len(failed) - len(errored)} ok, "
+          f"{len(failed)} with mismatches, {len(errored)} with errors; "
+          f"expectations passed: {passed}/{checked}")
+    for name in failed:
+        print(f"  MISMATCH: {name}")
+    for name in errored:
+        print(f"  ERROR   : {name}")
+    if not args.all_states:
+        print(f"results are in: {Path(args.images_dir)}")
+    return 2 if errored else (1 if failed else 0)
 
 
 if __name__ == "__main__":

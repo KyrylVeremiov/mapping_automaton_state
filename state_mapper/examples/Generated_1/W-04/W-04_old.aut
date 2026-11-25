@@ -1,0 +1,4 @@
+name: W-04 - old automaton
+alphabet: a
+start: s
+s -*-> q

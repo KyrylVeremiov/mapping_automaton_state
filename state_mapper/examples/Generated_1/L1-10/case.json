@@ -1,0 +1,60 @@
+{
+  "title": "B demands a new first step",
+  "description": "Legacy example pattern: new mandatory first step in B",
+  "current_state_in_old_automaton": "q",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_existence/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "init",
+        "q",
+        "s",
+        "x"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "init"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "init",
+        "q",
+        "s",
+        "x"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "init"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "STUCK",
+      "decided_by": null
+    },
+    "cascade/lenient": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "init"
+      ],
+      "decided_by": "simple_every"
+    }
+  }
+}

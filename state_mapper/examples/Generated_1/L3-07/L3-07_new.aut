@@ -1,0 +1,11 @@
+name: L3-07 - new automaton
+start: draft
+draft -submit_small-> sub_small
+draft -submit_large-> sub_large
+sub_small -approve-> approved
+sub_small -reject-> draft
+sub_large -manager_ok-> sub_large_ok
+sub_large -reject-> draft
+sub_large_ok -approve-> approved
+sub_large_ok -reject-> draft
+approved -archive-> archived

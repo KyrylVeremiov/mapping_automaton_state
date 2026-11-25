@@ -1,0 +1,4 @@
+name: L3-11 - old automaton
+start: even
+even -tick-> odd
+odd -tick-> even

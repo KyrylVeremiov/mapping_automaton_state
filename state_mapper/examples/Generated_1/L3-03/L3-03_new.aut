@@ -1,0 +1,8 @@
+name: L3-03 - new automaton
+start: new
+new -assign-> work1
+work1 -finish-> done1
+done1 -reopen-> work2
+work2 -finish-> done2
+done2 -reopen-> work2
+work2 -escalate-> esc

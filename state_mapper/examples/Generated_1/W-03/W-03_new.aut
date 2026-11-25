@@ -1,0 +1,3 @@
+name: W-03 - new automaton
+start: s2
+s2 -a-> p

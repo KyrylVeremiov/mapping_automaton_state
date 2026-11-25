@@ -1,593 +1,986 @@
 #!/usr/bin/env python3
-"""Self-checks:  python tests/run_tests.py
+"""Tests of state_mapper.   Run:  python tests/run_tests.py   (python tests/run_tests.py -v for details)
 
-1. file formats: every reader gives exactly the automaton it should (incl. accepting states,
-   '*' / '!' labels, dialects, error cases);
-2. algorithm: random automata, compared with brute-force enumeration of words, and the hybrid
-   'simple' search compared with the full enumeration of simple histories;
-3. relations of the definitions: strong UNIQUE p => simple UNIQUE p => p is a candidate of existence
-   (never the other way round), O_simple <= O_strong, and simple allows more counterparts than strong
-   (the tricky automata, both directions); existence = strong with "exists" instead of "for all";
-4. environment: requirements are checked / installed (with mocks), Graphviz is found (also in the
-   standard Windows folders);
-5. pictures and command line: the table picture (3x2, 3x1, 1x2), file names, the default launch.
+The core is checked against an independent brute force: all words up to a sufficient length are
+enumerated, the run of A and of B is simulated letter by letter, and the endings of the (simple)
+histories are collected without any of the algorithms of mapping.py.
 """
-from __future__ import annotations
-
 import contextlib
 import io
 import itertools
+import json
 import os
 import random
-import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import environment as ENV                                      # noqa: E402
-import mapping as M                                            # noqa: E402
-from automaton import AutomatonError, load_automaton, load_pair, parse_automaton   # noqa: E402
+import casefile                                                    # noqa: E402
+import environment                                                 # noqa: E402
+import formats                                                     # noqa: E402
+import map_state                                                   # noqa: E402
+import mapping                                                     # noqa: E402
+import run_examples                                                # noqa: E402
+import visualize                                                   # noqa: E402
+from automaton import (Automaton, AutomatonError, load_pair, parse_automaton)    # noqa: E402
+from mapping import (AMBIGUOUS, BOT, CASCADE_ORDER, EVERY, EXISTENCE, LENIENT, SIMPLE, STRICT, STRONG,    # noqa: E402
+                     STUCK, UNIQUE, UNREACHABLE, Mapper, check_relations, euler_region, run_cascade)
 
-EX = ROOT / "examples"
-failures = []
-
-
-def check(name, cond, detail=""):
-    if not cond:
-        failures.append(name)
-        print(f"  FAIL  {name} {detail}")
-
-
-def table(path, sigma=None, fmt="auto"):
-    a = load_automaton(path, fmt)
-    a.compile(sigma or sorted(a.letters()))
-    return a.start, dict(a.delta), (a.accepting if a.explicit_accepting else None)
+HAVE_DOT = environment.find_dot() is not None
 
 
-def tmp(text, suffix):
-    f = tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8")
-    f.write(text)
-    f.close()
-    return f.name
+def quiet(fn, *a, **k):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        return fn(*a, **k), buf.getvalue()
 
 
-# ------------------------------------------------------------------ formats
-def test_formats():
-    print("formats")
-    # same automata, different notations
-    s_nat, d_nat, _ = table(EX / "01_c03_parity/old.json")
-    s_jff, d_jff, acc = table(EX / "13_jflap_and_dot/old.jff")
-    check("jff == json (start, transitions)", (s_nat, d_nat) == (s_jff, d_jff))
-    check("jff: accepting states are read", acc == {"a1b1"}, str(acc))
-    s_nat, d_nat, _ = table(EX / "01_c03_parity/new.json")
-    s_dot, d_dot, acc = table(EX / "13_jflap_and_dot/new.dot")
-    check("dot == json (start, transitions)", (s_nat, d_nat) == (s_dot, d_dot))
-    check("dot: doublecircle = accepting", acc == {"odd"}, str(acc))
-    st, d, _ = table(EX / "02_tricky_ambiguous/old.json")        # the uploaded tricky2.json
-    check("json (list of triples): tricky2", st == "S0" and len(d) == 9 and d[("S3", "a")] == "E"
-          and d[("S2", "b")] == "S0" and d[("E", "b")] == "E", str(len(d)))
-    st, d, _ = table(EX / "03_tricky_unique/old.json")           # the uploaded tricky1.json
-    check("json (list of triples): tricky1", st == "s0" and len(d) == 7 and d[("s2", "a")] == "e", str(len(d)))
-    st, d, _ = table(EX / "06_wildcard_equivalent/old.aut", ["a", "b", "c"])
-    check("native '!' and '*'", d[("wait", "b")] == "wait" and d[("wait", "a")] == "seen" and d[("seen", "c")] == "seen")
-    st, d, _ = table(EX / "07_wildcard_ambiguous/old.json", ["a", "b", "c"])
-    check("json '!' and '*'", d[("s0", "c")] == "s0" and d[("s0", "a")] == "s1" and d[("s1", "b")] == "s1")
-    st, d, _ = table(EX / "04_stuck_vs_skip/old.dot")
-    check("dot example 04", st == "s0" and d[("s1", "b")] == "s2")
-    st, d, _ = table(EX / "05_unreachable/old.jff")
-    check("jff example 05", st == "s0" and ("x", "a") in d)
-    st, d, _ = table(EX / "08_lenient_ambiguous/old.fsm")
-    check("fsm (att) example 08", st == "0" and d[("0", "a")] == "1", str((st, d)))
-    s_att, d_att, acc = table(EX / "14_att_and_json_dict/old.att")
-    check("att: start, final state", s_att == "0" and acc == {"3"} and d_att[("0", "a")] == "1", str(acc))
-    s_js, d_js, acc = table(EX / "14_att_and_json_dict/new.json")
-    check("json dict dialect", s_js == "t0" and acc == {"t3", "t4"} and d_js[("t2", "c")] == "t4", str(acc))
-
-    # dialects and wildcard labels
-    p = tmp('{"initial":"p","accepting":["q"],"transitions":[{"from":"p","symbol":"a","to":"q"},'
-            '{"from":"p","symbol":"!a","to":"p"},{"from":"q","symbol":"*","to":"q"}],"alphabet":["a","b","c"]}', ".json")
-    st, d, acc = table(p)
-    check("json objects + '!' + '*'", d[("p", "b")] == "p" and d[("p", "a")] == "q" and d[("q", "c")] == "q" and acc == {"q"})
-    p = tmp('digraph { rankdir=LR; node [shape=doublecircle]; "q 2"; node [shape=circle]; '
-            'init [label="" shape=none]; init -> "q 0"; "q 0" -> "q 1" [label="a, b"]; '
-            '"q 1" -> "q 2" [label="*"]; "q 2" -> "q 0" [label="!a"] }', ".gv")
-    st, d, acc = table(p, ["a", "b", "c"])
-    check("dot: quoted ids, shape defaults, labels", st == "q 0" and acc == {"q 2"} and d[("q 0", "b")] == "q 1"
-          and d[("q 1", "c")] == "q 2" and d[("q 2", "b")] == "q 0" and ("q 2", "a") not in d, str((st, acc)))
-    p = tmp('<structure><type>fa</type><automaton><state id="0"><initial/></state><state id="1"><final/></state>'
-            '<transition><from>0</from><to>1</to><read>x</read></transition></automaton></structure>', ".jff")
-    st, d, acc = table(p)
-    check("jff without state names", st == "q0" and acc == {"q1"} and d[("q0", "x")] == "q1", str((st, acc)))
-    # no accepting state marked => all accepting (explicit_accepting is False)
-    p = tmp('{"start":"s","transitions":[["s","a","t"]]}', ".json")
-    check("no accepting marked => undeclared", table(p)[2] is None)
-    # sniffing without extension
-    for text, expect in (('{"start":"s","transitions":[["s","a","t"]]}', "json"),
-                         ("digraph{ i [shape=point]; i->s; s->t [label=a] }", "dot"),
-                         ("start: s\ns -a-> t\n", "aut"), ("0 1 a\n1 2 b\n2\n", "att")):
-        a = load_automaton(tmp(text, ".dat"))
-        check(f"auto-detect {expect}", a.start in ("s", "0") and len(a.raw) >= 1)
-
-    # errors
-    for name, text, suffix in (("json epsilon", '{"start":"s","transitions":[["s","","t"]]}', ".json"),
-                               ("json no start", '{"transitions":[["s","a","t"]]}', ".json"),
-                               ("json broken", '{"start": ', ".json"),
-                               ("att epsilon", "0 1 <eps>\n", ".att"),
-                               ("dot no start", "digraph{ a -> b [label=x] }", ".dot"),
-                               ("jff epsilon", '<structure><automaton><state id="0"><initial/></state>'
-                                '<transition><from>0</from><to>0</to><read/></transition></automaton></structure>', ".jff"),
-                               ("nondeterministic", "start: s\ns -a-> t\ns -a-> u\n", ".aut")):
-        try:
-            a = load_automaton(tmp(text, suffix))
-            a.compile(sorted(a.letters()) or ["a"])
-            check(f"error: {name}", False, "no error raised")
-        except AutomatonError:
-            pass
-    try:
-        load_automaton(EX / "01_c03_parity/old.json", "xml")
-        check("error: unknown --format", False)
-    except AutomatonError:
-        pass
-
-    # accepting states of non-native formats really influence the answer (mutated copies)
-    for src, dst, old, new, q in (("13_jflap_and_dot/new.dot", "odd [shape=doublecircle]", "old.jff", "new.dot", "a1b1"),):
-        d = Path(tempfile.mkdtemp())
-        (d / "old.jff").write_text((EX / "13_jflap_and_dot/old.jff").read_text())
-        (d / "new.dot").write_text((EX / src).read_text().replace(dst, "odd [shape=circle]; even [shape=doublecircle]"))
-        A, B = load_pair(d / "old.jff", d / "new.dot")
-        r = M.analyze(A, B, q, M.SIMPLE, M.STRICT)
-        check("dot: non-accepting p => NO_MATCH", r.verdict == M.NO_MATCH, r.verdict)
-    A, B = load_pair(EX / "13_jflap_and_dot/old.jff", EX / "13_jflap_and_dot/new.dot")
-    check("jff: non-accepting q => NO_MATCH", M.analyze(A, B, "a0b1", M.STRONG, M.STRICT).verdict == M.NO_MATCH)
+def write(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
-# --------------------------------------------------------------- algorithm
-def rand_aut(prefix, n, sigma, rnd, p):
-    lines = [f"start: {prefix}0", "states: " + " ".join(f"{prefix}{i}" for i in range(n))]
-    lines += [f"{prefix}{i} -{c}-> {prefix}{rnd.randrange(n)}" for i in range(n) for c in sigma if rnd.random() < p]
-    return parse_automaton("\n".join(lines), prefix)
+# ------------------------------------------------------------------ brute force oracle
+def make_automaton(states, sigma, start, delta):
+    a = Automaton("test")
+    a.states, a.start, a.sigma, a.delta = list(states), start, list(sigma), dict(delta)
+    return a
 
 
-def brute(A, B, q, definition, policy, maxlen):
-    outs = set()
-    for L in range(maxlen + 1):
-        for w in itertools.product(A.sigma, repeat=L):
-            ta = M.run_word(A, w, policy)
-            if ta.stuck or ta.end != q:
+def random_automaton(rng, prefix, n, sigma, density):
+    states = [f"{prefix}{i}" for i in range(n)]
+    delta = {(s, c): rng.choice(states) for s in states for c in sigma if rng.random() < density}
+    return make_automaton(states, sigma, states[0], delta)
+
+
+def brute_all(A, B, policy, max_len):
+    """{q: (endings of all histories, endings of the simple histories, parts on simple histories)}.
+
+    The endings are {B end or None: shortlex-first word}; the parts are sets (A states, A edges, B states,
+    B edges) of the union of all simple histories.  All words up to max_len are generated level by level (so in
+    shortlex order) and the runs of A and B are simulated letter by letter; nothing of mapping.py is used."""
+    per_q = {}
+    level = [((), (A.start,), (B.start,))]
+    for L in range(max_len + 1):
+        nxt = []
+        for w, run, brun in level:
+            strong, simple, parts = per_q.setdefault(run[-1], ({}, {}, (set(), set(), set(), set())))
+            b = brun[-1]
+            strong.setdefault(b, w)
+            if len(set(run)) == len(run):
+                simple.setdefault(b, w)
+                a_states, a_edges, b_states, b_edges = parts
+                a_states.update(run)
+                b_states.update(x for x in brun if x is not None)
+                for i, c in enumerate(w):
+                    a_edges.add((run[i], c, run[i + 1]))
+                    if brun[i] is not None and brun[i + 1] is not None and B.delta.get((brun[i], c)) == brun[i + 1]:
+                        b_edges.add((brun[i], c, brun[i + 1]))
+            if L == max_len:
                 continue
-            if definition == M.SIMPLE:
-                seq = [ta.start] + [s[2] for s in ta.steps]
-                if len(set(seq)) != len(seq):
-                    continue
-            outs.add(M.run_word(B, w, policy).end)
-    return outs
-
-
-def test_algorithm():
-    print("algorithm")
-    rnd, sigma = random.Random(7), ["a", "b"]
-    n = bad = 0
-    for _ in range(150):
-        A, B = rand_aut("s", rnd.randint(1, 3), sigma, rnd, .75), rand_aut("t", rnd.randint(1, 3), sigma, rnd, .75)
-        A.compile(sigma)
-        B.compile(sigma)
-        for q in A.states:
-            for d, p in itertools.product(M.DEFINITION_NAMES, (M.STRICT, M.LENIENT)):
-                r = M.analyze(A, B, q, d, p)
-                if r.verdict == M.UNREACHABLE:
-                    check("unreachable", q not in M.reachable_words(A))
-                    continue
-                n += 1
-                exp = brute(A, B, q, d, p, 4 if d == M.SIMPLE else 12)
-                if d == M.EXISTENCE:       # candidates: the states some history leads to; "stuck" is no state
-                    got, exp = M.candidate_set(r), exp - {None}
+            for c in A.sigma:
+                t = A.delta.get((run[-1], c))
+                if t is None:
+                    if policy != LENIENT:
+                        continue
+                    t = run[-1]
+                if b is None:
+                    b2 = None
                 else:
-                    got = {w.b_state for w in r.witnesses}
-                if got != exp:
-                    bad += 1
-                    check("brute force", False, f"{q} {d} {p} {got} {exp}")
-    print(f"  {n} brute-force comparisons")
-
-    rnd, sigma, n = random.Random(11), ["a", "b", "c"], 0
-    for _ in range(150):
-        A, B = rand_aut("s", rnd.randint(4, 8), sigma, rnd, .7), rand_aut("t", rnd.randint(2, 6), sigma, rnd, .7)
-        A.compile(sigma)
-        B.compile(sigma)
-        for q in A.states:
-            for p in (M.STRICT, M.LENIENT):
-                if q not in M.reachable_words(A):
-                    continue
-                enum = M._simple_enumerate(A, B, q, p, 5_000_000)
-                r = M.analyze(A, B, q, M.SIMPLE, p)
-                got = {w.b_state: w.word for w in r.witnesses}
-                n += 1
-                check("hybrid vs enumeration", set(got) == set(enum[0]) and all(len(got[k]) == len(enum[0][k]) for k in got))
-                for k, w in got.items():
-                    ta, tb = M.run_word(A, w, p), M.run_word(B, w, p)
-                    seq = [ta.start] + [s[2] for s in ta.steps]
-                    check("witness is a simple history of q ending in k",
-                          not ta.stuck and ta.end == q and len(set(seq)) == len(seq) and tb.end == k)
-    print(f"  {n} hybrid-vs-enumeration comparisons")
+                    tb = B.delta.get((b, c))
+                    b2 = tb if tb is not None else (b if policy == LENIENT else None)
+                nxt.append((w + (c,), run + (t,), brun + (b2,)))
+        level = nxt
+    return per_q
 
 
-# -------------------------------------------------- strong => simple (simple allows more counterparts)
-def rand_aut_acc(prefix, n, sigma, rnd, p, acc_p):
-    lines = [f"start: {prefix}0", "states: " + " ".join(f"{prefix}{i}" for i in range(n))]
-    lines += [f"{prefix}{i} -{c}-> {prefix}{rnd.randrange(n)}" for i in range(n) for c in sigma if rnd.random() < p]
-    acc = [f"{prefix}{i}" for i in range(n) if rnd.random() < acc_p]
-    if acc:
-        lines.append("accept: " + " ".join(acc))
-    return parse_automaton("\n".join(lines), prefix)
+def decide(ends, mode):
+    """The decision rule of the formal text, written independently of mapping.py."""
+    states = sorted(y for y in ends if y is not None)
+    if mode == EVERY and None in ends:
+        return STUCK, None
+    if not states:
+        return STUCK, None
+    return (UNIQUE, states) if len(states) == 1 else (AMBIGUOUS, states)
 
 
-def state_rows(old, new, pol):
-    A, B = load_pair(old, new)
-    return [(q, M.analyze(A, B, q, M.STRONG, pol), M.analyze(A, B, q, M.SIMPLE, pol),
-             M.analyze(A, B, q, M.EXISTENCE, pol)) for q in A.states]
+class TestAgainstBruteForce(unittest.TestCase):
+    def test_random_automata(self):
+        rng = random.Random(20241117)
+        checked, regions_seen = 0, set()
+        for it in range(120):
+            na, nb = rng.randint(2, 4), rng.randint(1, 3)
+            sigma = ["a", "b"]
+            A = random_automaton(rng, "p", na, sigma, rng.choice([0.5, 0.75, 1.0]))
+            B = random_automaton(rng, "r", nb, sigma, rng.choice([0.4, 0.7, 1.0]))
+            bound = na * (nb + 1) - 1                     # enough to see every reachable pair of the product
+            mapper = Mapper(A, B)
+            for policy in (STRICT, LENIENT):
+                brute = brute_all(A, B, policy, bound)
+                for q in A.states:
+                    strong, simple, parts = brute.get(q, ({}, {}, None))
+                    if not strong:
+                        r = mapper.analyze(q, STRONG, EVERY, policy)
+                        self.assertEqual(r.verdict, UNREACHABLE, (it, q))
+                        continue
+                    per = {}
+                    for d, ends in ((STRONG, strong), (SIMPLE, simple)):
+                        for m in (EVERY, EXISTENCE):
+                            r = mapper.analyze(q, d, m, policy)
+                            per[(d, m)] = r
+                            exp_v, exp_states = decide(ends, m)
+                            self.assertEqual(r.verdict, exp_v, (it, q, policy, d, m))
+                            self.assertEqual(sorted(r.candidates), sorted(y for y in ends if y is not None))
+                            if exp_v == UNIQUE:
+                                self.assertEqual(r.p, exp_states[0])
+                            self.assertEqual(set(r.endings), set(ends), (it, q, policy, d, m))
+                            for y, w in ends.items():     # shortest, lexicographically smallest witness
+                                self.assertEqual(r.endings[y], w, (it, q, policy, d, m, y))
+                            for wit in r.witnesses + r.ignored_stuck:     # a witness really is a history
+                                self.assertEqual(wit.a_trace.end, q)
+                                self.assertEqual(wit.b_trace.end, wit.b_state)
+                            # the same analysis without the picture data must agree
+                            fast = Mapper(A, B).analyze(q, d, m, policy, need_live=False)
+                            self.assertEqual(fast.signature(), r.signature())
+                            self.assertEqual(fast.endings, r.endings)
+                            if d == SIMPLE:                       # exactly the union of all simple histories
+                                self.assertEqual((r.live.a_states, r.live.a_edges, r.live.b_states, r.live.b_edges),
+                                                 parts, (it, q, policy))
+                            # every witness lies on the "live" part used for the pictures
+                            for wit in r.witnesses:
+                                for s, c, t, skip in wit.a_trace.steps:
+                                    if not skip:
+                                        self.assertIn((s, c, t), r.live.a_edges)
+                                for s, c, t, skip in wit.b_trace.steps:
+                                    if not skip:
+                                        self.assertIn((s, c, t), r.live.b_edges)
+                    self.assertEqual(check_relations(per), [], (it, q, policy))
+                    region = euler_region(per)
+                    self.assertIn(region, range(7), (it, q, policy))        # one of the six regions, or outside
+                    regions_seen.add(region)
+                    casc = run_cascade(per, policy)
+                    order = [per[dm] for dm in CASCADE_ORDER]
+                    first = next((r for r in order if r.verdict == UNIQUE), None)
+                    if first:
+                        self.assertEqual((casc.verdict, casc.p, casc.decided_by), (UNIQUE, first.p, first.criterion))
+                    else:
+                        self.assertEqual((casc.verdict, casc.decided_by), (order[-1].verdict, None))
+                    checked += 1
+        self.assertGreater(checked, 500)
+        self.assertTrue({0, 1, 2, 3}.issubset(regions_seen), regions_seen)
+
+    def test_all_states_enumeration_equals_per_state_search(self):
+        rng = random.Random(7)
+        for _ in range(60):
+            sigma = ["a", "b", "c"]
+            A, B = random_automaton(rng, "p", 5, sigma, 0.6), random_automaton(rng, "r", 4, sigma, 0.7)
+            for policy in (STRICT, LENIENT):
+                m1, m2 = Mapper(A, B), Mapper(A, B)
+                for q in A.states:
+                    for d in (STRONG, SIMPLE):
+                        a = m1.analyze(q, d, EVERY, policy, need_live=False)
+                        b = m2.analyze(q, d, EVERY, policy, need_live=True)
+                        self.assertEqual(a.endings, b.endings)
+                        self.assertEqual(a.signature(), b.signature())
 
 
-def corresponding(r):
-    """C(q): the corresponding state of a result (a set with 0 or 1 element)."""
-    return {r.p} if r.verdict == M.UNIQUE else set()
+class TestCascadeOrder(unittest.TestCase):
+    def test_order_of_the_formal_text(self):
+        self.assertEqual(CASCADE_ORDER, ((STRONG, EVERY), (SIMPLE, EVERY), (STRONG, EXISTENCE), (SIMPLE, EXISTENCE)))
+        self.assertEqual(mapping.CRITERIA, ("strong_every", "simple_every", "strong_existence", "simple_existence"))
+        self.assertEqual(casefile.EXPECT_KEYS[:4], ("strong_every/strict", "simple_every/strict",
+                                                    "strong_existence/strict", "simple_existence/strict"))
+
+    def test_relations_detect_violations(self):
+        """check_relations is not vacuous: fabricated results that contradict the formal text are reported."""
+        A, B = load_pair(ROOT / "examples/02_tricky_ambiguous/tricky_old.json",
+                         ROOT / "examples/02_tricky_ambiguous/tricky_new.json")
+        m = Mapper(A, B)
+        per = {dm: m.analyze("S2", dm[0], dm[1], STRICT) for dm in CASCADE_ORDER}
+        self.assertEqual(check_relations(per), [])
+        import copy
+        fake = copy.deepcopy(per)
+        fake[(SIMPLE, EXISTENCE)].verdict, fake[(SIMPLE, EXISTENCE)].p = UNIQUE, "e"          # another unique state
+        self.assertTrue(check_relations(fake))
+        fake = copy.deepcopy(per)
+        fake[(STRONG, EXISTENCE)].verdict, fake[(STRONG, EXISTENCE)].p = UNIQUE, "s2"       # C3 = {p} but C4 ...
+        fake[(SIMPLE, EXISTENCE)].verdict = AMBIGUOUS                                        # ... is ambiguous
+        self.assertTrue(any("simple_existence" in p for p in check_relations(fake)))
+        fake = copy.deepcopy(per)
+        fake[(STRONG, EVERY)].verdict, fake[(STRONG, EVERY)].p = UNIQUE, "s2"               # U1 not inside U3
+        self.assertTrue(check_relations(fake))
+        fake = copy.deepcopy(per)
+        fake[(SIMPLE, EVERY)].verdict, fake[(SIMPLE, EVERY)].candidates = AMBIGUOUS, ["s2", "e"]
+        self.assertTrue(check_relations(fake))                                               # C2 ambiguous, C4 unique
+
+    def test_every_region_of_the_euler_diagram_has_an_example(self):
+        """'Each of the six regions is non-empty': the examples of the project realise all of them."""
+        wanted = {"02_tricky_ambiguous": (STRICT, 3), "15_existence_ignores_stuck": (STRICT, 4),
+                  "cascade/16_strong_existence_decides": (STRICT, 6), "cascade/20_region1_all_unique": (STRICT, 1),
+                  "cascade/21_region2_stuck_only_on_cycles": (STRICT, 2),
+                  "cascade/22_region5_only_simple_existence": (STRICT, 5), "11_merge_split": (STRICT, 0)}
+        examples = {e.rel.as_posix(): e for e in casefile.discover_examples(ROOT / "examples")[0]}
+        for name, (policy, region) in wanted.items():
+            ex = examples[name]
+            A, B = load_pair(ex.old, ex.new)
+            m = Mapper(A, B)
+            q = casefile.load_case(ex.case).state
+            per = {dm: m.analyze(q, dm[0], dm[1], policy) for dm in CASCADE_ORDER}
+            self.assertEqual(euler_region(per), region, name)
+            self.assertEqual(run_cascade(per, policy).region, region, name)
+            self.assertEqual(check_relations(per), [], name)
+
+    def test_unreachable_has_no_region(self):
+        A, B = load_pair(ROOT / "examples/05_unreachable/unreachable_old.jff", ROOT / "examples/05_unreachable/unreachable_new.jff")
+        per = {dm: Mapper(A, B).analyze("x", dm[0], dm[1], STRICT) for dm in CASCADE_ORDER}
+        self.assertIsNone(euler_region(per))
+        self.assertEqual(run_cascade(per, STRICT).verdict, UNREACHABLE)
+        self.assertEqual(check_relations(per), [])
 
 
-def test_relation():
-    print("strong => simple => existence")
-    from dataclasses import replace
-    rnd, sigma = random.Random(23), ["a", "b", "c"]
-    n = adds = r_adds = 0
-    for _ in range(250):
-        A = rand_aut_acc("s", rnd.randint(2, 7), sigma, rnd, .7, .6)
-        B = rand_aut_acc("t", rnd.randint(2, 5), sigma, rnd, .7, .6)
-        A.compile(sigma)
-        B.compile(sigma)
-        for q in A.states:
-            for pol in (M.STRICT, M.LENIENT):
-                rs, ri, rx = (M.analyze(A, B, q, d, pol) for d in M.DEFINITION_NAMES)
-                rels = M.compare_all({(r.definition, pol): r for r in (rs, ri, rx)}, pol)
-                n += 1
-                check("all relations are consistent", all(r.kind != M.INCONSISTENT for r in rels),
-                      "; ".join(r.problem for r in rels))
-                check("O_simple is a subset of O_strong", M.outcome_set(ri) <= M.outcome_set(rs))
-                if len(M.outcome_set(rs)) <= 1:
-                    check("one ending in strong => simple says the same", rs.signature() == ri.signature())
-                # the chain of the corresponding states: C_strong <= C_simple <= candidates of existence
-                check("C_strong <= C_simple", corresponding(rs) <= corresponding(ri))
-                check("C_simple <= candidates of existence", corresponding(ri) <= M.candidate_set(rx))
-                check("simple's endings are candidates of existence", M.candidate_set(ri) <= M.candidate_set(rx))
-                # existence is strong with "exists": the same states, the same answer unless strong says STUCK
-                check("existence lists the states strong reaches", M.candidate_set(rx) == M.candidate_set(rs))
-                if rs.verdict != M.STUCK:
-                    check("strong (not STUCK) == existence", rs.signature() == rx.signature())
-                if rs.verdict == M.UNIQUE:
-                    check("strong UNIQUE p => simple UNIQUE p and existence UNIQUE p",
-                          ri.verdict == M.UNIQUE == rx.verdict and ri.p == rx.p == rs.p)
-                adds += any(r.kind == M.SIMPLE_ADDS for r in rels)
-                r_adds += any(r.kind == M.EXISTENCE_ADDS for r in rels)
-    print(f"  {n} state/policy triples; simple adds a counterpart in {adds}, existence lists more than simple in {r_adds}")
-    check("random cases do contain 'simple adds' (the test is not vacuous)", adds > 0)
-    check("random cases do contain 'existence adds' (the test is not vacuous)", r_adds > 0)
+class TestKnownCases(unittest.TestCase):
+    def pair(self, old, new):
+        return load_pair(write(self.tmp / "o.aut", old), write(self.tmp / "n.aut", new))
 
-    # the tricky pair of the task, both directions, both policies
-    ex = EX
-    for pol in (M.STRICT, M.LENIENT):
-        rows = state_rows(ex / "02_tricky_ambiguous/old.json", ex / "02_tricky_ambiguous/new.json", pol)
-        check("tricky S->s: strong 2/5", sum(r[1].verdict == M.UNIQUE for r in rows) == 2)
-        check("tricky S->s: simple 5/5", sum(r[2].verdict == M.UNIQUE for r in rows) == 5)
-        added = {q: ri.p for q, rs, ri, rx in rows if rs.verdict != M.UNIQUE and ri.verdict == M.UNIQUE}
-        check("tricky S->s: simple adds S0~s0, S1~s1, S2~s2", added == {"S0": "s0", "S1": "s1", "S2": "s2"}, str(added))
-        cands = {q: sorted(M.candidate_set(rx)) for q, rs, ri, rx in rows}
-        check("tricky S->s: existence lists the endings", cands == {"S0": ["e", "s0"], "S1": ["e", "s1"],
-              "S2": ["e", "s2"], "S3": ["e"], "E": ["e"]}, str(cands))
-        for q, rs, ri, rx in rows:      # the inclusions are proper: simple not in strong, existence not in simple
-            if q in ("S0", "S1", "S2"):
-                check("C_strong is empty, C_simple is not, existence has more", corresponding(rs) == set()
-                      and len(corresponding(ri)) == 1 and M.candidate_set(rx) > corresponding(ri))
-        rows = state_rows(ex / "03_tricky_unique/old.json", ex / "03_tricky_unique/new.json", pol)
-        check("tricky s->S: strong 3/4, simple 4/4", sum(r[1].verdict == M.UNIQUE for r in rows) == 3
-              and sum(r[2].verdict == M.UNIQUE for r in rows) == 4)
-        added = {q: ri.p for q, rs, ri, rx in rows if rs.verdict != M.UNIQUE and ri.verdict == M.UNIQUE}
-        check("tricky s->S: simple adds e~S3", added == {"e": "S3"}, str(added))
-        for q, rs, ri, rx in rows:
-            check("tricky: every strong pair is a simple pair", corresponding(rs) <= corresponding(ri))
-            check("tricky: every simple pair is a existence candidate", corresponding(ri) <= M.candidate_set(rx))
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
 
-    # existence is not "strong": a single candidate does not prove ~strong when B gets stuck on other histories
-    A, B = load_pair(ex / "15_existence_ignores_stuck/old.json", ex / "15_existence_ignores_stuck/new.json")
-    rs, ri, rx = (M.analyze(A, B, "s1", d, M.STRICT) for d in M.DEFINITION_NAMES)
-    check("example 15: strong and simple STUCK, existence UNIQUE t1",
-          (rs.verdict, ri.verdict, rx.verdict, rx.p) == (M.STUCK, M.STUCK, M.UNIQUE, "t1"))
-    check("example 15: the ignored stuck history is reported", [w.word for w in rx.ignored_stuck] == [("b",)])
+    def tearDown(self):
+        self._td.cleanup()
 
-    # the checkers themselves must be able to fail: fake results that contradict the theory
-    A, B = load_pair(ex / "01_c03_parity/old.json", ex / "01_c03_parity/new.json")
-    rs, ri, rx = (M.analyze(A, B, "a1b1", d, M.STRICT) for d in M.DEFINITION_NAMES)
-    fake = replace(ri, p="even", witnesses=[replace(w, b_state="even") for w in ri.witnesses])
-    check("negative test: strong->simple contradiction is detected",
-          M.compare_strong_simple(rs, fake).kind == M.INCONSISTENT)
-    check("negative test: simple->existence contradiction is detected",
-          M.compare_simple_existence(fake, rx).kind == M.INCONSISTENT)
-    fake_r = replace(rx, witnesses=[])
-    check("negative test: strong==existence violation is detected",
-          M.compare_strong_existence(rs, fake_r).kind == M.INCONSISTENT)
-    check("genuine pairs are accepted", M.compare_strong_simple(rs, ri).kind == M.AGREE
-          and M.compare_simple_existence(ri, rx).kind == M.SAME_CANDIDATES)
+    def results(self, A, B, q):
+        m = Mapper(A, B)
+        return {(d, mo, p): m.analyze(q, d, mo, p) for p in (STRICT, LENIENT)
+                for d, mo in CASCADE_ORDER}
 
-    # the same with SEVERAL endings in strong (example 02: strong sees s2 and e), so that the
-    # "subset" guards - and not the "one ending" guards - are the ones that must fire
-    A, B = load_pair(ex / "02_tricky_ambiguous/old.json", ex / "02_tricky_ambiguous/new.json")
-    rs, ri, rx = (M.analyze(A, B, "S2", d, M.STRICT) for d in M.DEFINITION_NAMES)
-    check("example 02: genuine pairs", M.compare_strong_simple(rs, ri).kind == M.SIMPLE_ADDS
-          and M.compare_simple_existence(ri, rx).kind == M.EXISTENCE_ADDS)
-    alien = replace(ri, p="zzz", witnesses=[replace(w, b_state="zzz") for w in ri.witnesses])
-    rel = M.compare_strong_simple(rs, alien)
-    check("negative test: a simple ending that strong does not see is detected",
-          rel.kind == M.INCONSISTENT and "zzz" in rel.problem, rel.problem)
-    no_s2 = replace(rx, witnesses=[w for w in rx.witnesses if w.b_state != "s2"])
-    rel = M.compare_simple_existence(ri, no_s2)
-    check("negative test: a simple ending missing among the existence candidates is detected",
-          rel.kind == M.INCONSISTENT and "s2" in rel.problem, rel.problem)
+    def test_tricky(self):          # example 02: cycle in A makes the strong criteria ambiguous
+        A, B = load_pair(ROOT / "examples/02_tricky_ambiguous/tricky_old.json",
+                         ROOT / "examples/02_tricky_ambiguous/tricky_new.json")
+        res = self.results(A, B, "S2")
+        sig = {k: r.signature() for k, r in res.items()}
+        self.assertEqual(sig[(STRONG, EVERY, STRICT)], "AMBIGUOUS e s2")
+        self.assertEqual(sig[(SIMPLE, EVERY, STRICT)], "UNIQUE s2")
+        self.assertEqual(sig[(SIMPLE, EXISTENCE, STRICT)], "UNIQUE s2")
+        self.assertEqual(sig[(STRONG, EXISTENCE, STRICT)], "AMBIGUOUS e s2")
+        self.assertEqual(res[(STRONG, EVERY, STRICT)].endings["s2"], ("a", "a"))
+        self.assertEqual(res[(STRONG, EVERY, STRICT)].endings["e"], ("a", "a", "a", "b", "a", "a"))
+
+    def test_table_of_the_formal_text(self):
+        """The example of the formal text (monitors forbidding 4 / 3 consecutive a's): the table of the paper
+        and the sentence 'in the cascade, S3 and E are decided by the first criterion and S0, S1, S2 by the second'."""
+        A, B = load_pair(ROOT / "examples/02_tricky_ambiguous/tricky_old.json",
+                         ROOT / "examples/02_tricky_ambiguous/tricky_new.json")
+        m = Mapper(A, B)
+        cand = {"S0": {"s0", "e"}, "S1": {"s1", "e"}, "S2": {"s2", "e"}, "S3": {"e"}, "E": {"e"}}
+        simple = {"S0": {"s0"}, "S1": {"s1"}, "S2": {"s2"}, "S3": {"e"}, "E": {"e"}}
+        for policy in (STRICT, LENIENT):
+            for q in A.states:
+                self.assertEqual(set(m.analyze(q, STRONG, EXISTENCE, policy).candidates), cand[q], q)
+                self.assertEqual(set(m.analyze(q, SIMPLE, EXISTENCE, policy).candidates), simple[q], q)
+                per = {dm: m.analyze(q, dm[0], dm[1], policy) for dm in CASCADE_ORDER}
+                for dm in CASCADE_ORDER:                        # bottom is unreachable: existence = every
+                    self.assertEqual(per[dm].signature(), per[(dm[0], EVERY)].signature())
+                c = run_cascade(per, policy)
+                self.assertEqual(c.decided_by, "strong_every" if q in ("S3", "E") else "simple_every")
+                self.assertEqual(c.p, {"S0": "s0", "S1": "s1", "S2": "s2", "S3": "e", "E": "e"}[q])
+
+    def test_strong_existence_decides(self):
+        A, B = load_pair(ROOT / "examples/cascade/16_strong_existence_decides/chain_old.aut",
+                         ROOT / "examples/cascade/16_strong_existence_decides/chain_new.json")
+        m = Mapper(A, B)
+        per = {(d, mo): m.analyze("s1", d, mo, STRICT) for d, mo in CASCADE_ORDER}
+        # strong_every, simple_every, strong_existence, simple_existence
+        self.assertEqual([per[dm].verdict for dm in CASCADE_ORDER], [STUCK, STUCK, UNIQUE, STUCK])
+        c = run_cascade(per, STRICT)
+        self.assertEqual((c.verdict, c.p, c.decided_by), (UNIQUE, "t3", "strong_existence"))
+
+    def test_policies(self):
+        A, B = self.pair("start: s0\ns0 -a-> s1\ns1 -c-> s1\n", "start: t0\nt0 -a-> t1\nt1 -b-> t2\n")
+        strict = Mapper(A, B).analyze("s1", STRONG, EVERY, STRICT)
+        self.assertEqual(strict.verdict, STUCK)                    # c: B has no transition in t1
+        self.assertEqual(strict.witnesses[0].b_trace.stuck, (1, "t1", "c"))
+        # lenient: A skips 'b' too, so 'a b' is a history of s1 and takes B to t2; B skips 'c' (and 'b' in t0)
+        lenient = Mapper(A, B).analyze("s1", STRONG, EVERY, LENIENT)
+        self.assertEqual((lenient.verdict, sorted(lenient.candidates)), (AMBIGUOUS, ["t1", "t2"]))
+        self.assertEqual(lenient.endings["t2"], ("a", "b"))
+        simple = Mapper(A, B).analyze("s1", SIMPLE, EVERY, LENIENT)           # skipped letters repeat a state: not simple
+        self.assertEqual((simple.verdict, simple.p), (UNIQUE, "t1"))
+
+    def test_unreachable_and_start(self):
+        A, B = self.pair("start: s0\nstates: x\ns0 -a-> s0\nx -a-> x\n", "start: t0\nt0 -a-> t0\n")
+        self.assertEqual(Mapper(A, B).analyze("x", SIMPLE, EVERY, STRICT).verdict, UNREACHABLE)
+        r = Mapper(A, B).analyze("s0", SIMPLE, EVERY, STRICT)           # the empty word is a (simple) history
+        self.assertEqual((r.verdict, r.p, r.witnesses[0].word), (UNIQUE, "t0", ()))
+        with self.assertRaises(ValueError):
+            Mapper(A, B).analyze("nope", SIMPLE, EVERY, STRICT)
+
+    def test_node_limit_parameter(self):
+        n = 6
+        old = "start: s0\n" + "".join(f"s{i} -a,b-> s{i + 1}\n" for i in range(n))
+        A, B = self.pair(old, "start: t0\nt0 -*-> t0\n")
+        q = f"s{n}"
+        self.assertEqual(Mapper(A, B).max_simple_nodes, mapping.DEFAULT_MAX_SIMPLE_NODES)       # 2,000,000 by default
+        self.assertEqual(mapping.DEFAULT_MAX_SIMPLE_NODES, 2_000_000)
+        with self.assertRaises(mapping.TooManyHistories) as ctx:
+            Mapper(A, B, max_simple_nodes=10).analyze(q, SIMPLE, EVERY, STRICT)
+        self.assertIn("--max-simple-nodes", str(ctx.exception))
+        self.assertIn("10", str(ctx.exception))
+        # the limit is on the nodes of one enumeration: exactly 2^(n+1)-1 nodes are needed here
+        need = 2 ** (n + 1) - 1
+        self.assertEqual(Mapper(A, B, max_simple_nodes=need).analyze(q, SIMPLE, EVERY, STRICT).n_histories, 2 ** n)
+        with self.assertRaises(mapping.TooManyHistories):
+            Mapper(A, B, max_simple_nodes=need - 1).analyze(q, SIMPLE, EVERY, STRICT)
+        self.assertEqual(Mapper(A, B, max_simple_nodes=0).analyze(q, SIMPLE, EVERY, STRICT).n_histories, 2 ** n)
+        self.assertEqual(Mapper(A, B, max_simple_nodes=None).analyze(q, SIMPLE, EVERY, STRICT).n_histories, 2 ** n)
+        with self.assertRaises(ValueError):
+            Mapper(A, B, max_simple_nodes=-5)
+        # the strong criteria never use it
+        self.assertEqual(Mapper(A, B, max_simple_nodes=1).analyze(q, STRONG, EVERY, STRICT).verdict, UNIQUE)
+
+    def test_simple_budget(self):
+        n = 9
+        old = "start: s0\n" + "".join(f"s{i} -a,b-> s{i + 1}\n" for i in range(n))
+        A, B = self.pair(old, "start: t0\nt0 -*-> t0\n")
+        with self.assertRaises(mapping.TooManyHistories):
+            Mapper(A, B, max_simple_nodes=100).analyze(f"s{n}", SIMPLE, EVERY, STRICT)
+        r = Mapper(A, B).analyze(f"s{n}", SIMPLE, EVERY, STRICT)
+        self.assertEqual(r.n_histories, 2 ** n)
 
 
-# ---------------------------------------------------------------- environment
-def quiet():
-    msgs = []
-    return msgs, msgs.append
+class TestLabelsAndCompile(unittest.TestCase):
+    def compile(self, text, sigma):
+        a = parse_automaton(text, "t")
+        a.compile(sigma)
+        return a
+
+    def test_label_kinds_and_priority(self):
+        a = self.compile("start: s\ns -a-> x\ns -!a,b-> y\ns -*-> z\n", ["a", "b", "c", "d"])
+        self.assertEqual([a.delta[("s", c)] for c in "abcd"], ["x", "z", "y", "y"])    # explicit > ! > *
+        a = self.compile("start: s\ns -a,b-> x\n", ["a", "b", "c"])
+        self.assertNotIn(("s", "c"), a.delta)
+
+    def test_conflicts_are_errors(self):
+        for text in ("start: s\ns -a-> x\ns -a-> y\n",                  # same letter, two targets
+                     "start: s\ns -*-> x\ns -*-> y\n",
+                     "start: s\ns -!a-> x\ns -!b-> y\n"):                # both cover 'c'
+            with self.assertRaises(AutomatonError):
+                self.compile(text, ["a", "b", "c"])
+        self.compile("start: s\ns -a-> x\ns -a-> x\n", ["a"])            # the same transition twice is fine
+        # '!a' and '!b' do not overlap inside the alphabet {a, b}: no conflict there
+        self.compile("start: s\ns -!a-> x\ns -!b-> y\n", ["a", "b"])
+        # a letter that has an explicit transition is not a conflict
+        self.compile("start: s\ns -c-> z\ns -!a-> x\ns -!b-> y\n", ["a", "b", "c"])
+
+    def test_bad_lines(self):
+        for text in ("s -a-> t\n", "start: s\nthis is not a line\n", "start: s\ns -!-> t\n", "start: s\ns --> t\n",
+                     "start: s\ns -a b-> t\n", "start: s\ns -*,a-> t\n"):
+            with self.assertRaises(AutomatonError, msg=text):
+                parse_automaton(text, "t")
+
+    def test_common_alphabet(self):
+        td = tempfile.TemporaryDirectory()
+        t = Path(td.name)
+        write(t / "o.aut", "alphabet: z\nstart: s\ns -a-> s\n")
+        write(t / "n.aut", "start: u\nu -!q-> u\n")
+        A, B = load_pair(t / "o.aut", t / "n.aut")
+        self.assertEqual(A.sigma, ["a", "q", "z"])                       # declared + encountered, one alphabet
+        self.assertEqual(B.sigma, A.sigma)
+        self.assertEqual(sorted(c for (s, c) in B.delta), ["a", "z"])
+        write(t / "e.aut", "start: s\ns -*-> s\n")
+        with self.assertRaises(AutomatonError):
+            load_pair(t / "e.aut", t / "e.aut")                           # no letter at all
+        td.cleanup()
 
 
-def test_environment():
-    print("environment")
-    reqs = ENV.parse_requirements("# c\nPillow>=9.0.0   # why\n\n-r other.txt\nsix == 1.16\nnumpy\n")
-    check("parse_requirements", [(r.name, r.op, r.version) for r in reqs]
-          == [("Pillow", ">=", "9.0.0"), ("six", "==", "1.16"), ("numpy", "", "")], str(reqs))
+# ------------------------------------------------------------------------------ formats
+class TestFormats(unittest.TestCase):
+    TRANS = {("s0", "a"): "s1", ("s1", "a,b"): "s1", ("s0", "!a"): "s2", ("s2", "*"): "s2"}
 
-    real = ENV.installed_version
-    try:
-        for have, spec, expect in (("13.0.0", "Pillow>=9.0.0", True), ("8.4.0", "Pillow>=9.0.0", False),
-                                   ("9.0", "Pillow>=9.0.0", True), ("1.16.0", "six==1.16", True),
-                                   ("1.17.0", "six==1.16", False), ("2.0", "x<3", True), ("3.0", "x<3", False),
-                                   ("10.0", "x>=9.2", True)):
-            ENV.installed_version = lambda name, have=have: have
-            check(f"satisfied({have} vs {spec})", ENV.satisfied(ENV.parse_requirements(spec)[0]) is expect)
-        ENV.installed_version = lambda name: None
-        check("not installed -> not satisfied", not ENV.satisfied(ENV.parse_requirements("Pillow>=9")[0]))
-    finally:
-        ENV.installed_version = real
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
 
-    work = Path(tempfile.mkdtemp())
-    req = work / "requirements.txt"
-    req.write_text("Pillow>=9.0.0\n", encoding="utf-8")
-    vendor = work / ".vendor"
+    def tearDown(self):
+        self._td.cleanup()
 
-    # everything installed: nothing is run
-    calls = []
-    msgs, out = quiet()
-    ok = ENV.ensure_requirements(req, runner=lambda cmd: calls.append(cmd) or True, check=lambda r: True,
-                                 out=out, vendor=vendor)
-    check("all satisfied: True, no pip, no output", ok is True and not calls and not msgs, str((ok, calls, msgs)))
+    def signature(self, path, fmt="auto"):
+        a = formats.load_automaton(path, fmt)
+        a.compile(["a", "b", "c"])
+        return a.start, sorted(a.delta.items())
 
-    # missing, normal installation works
-    state = {"installed": False}
-    calls = []
+    def expected(self):
+        a = parse_automaton("start: s0\ns0 -a-> s1\ns1 -a,b-> s1\ns0 -!a-> s2\ns2 -*-> s2\n", "x")
+        a.compile(["a", "b", "c"])
+        return a.start, sorted(a.delta.items())
 
-    def runner_ok(cmd):
-        calls.append(cmd)
-        state["installed"] = True
-        return True
-    msgs, out = quiet()
-    ok = ENV.ensure_requirements(req, runner=runner_ok, check=lambda r: state["installed"], out=out, vendor=vendor)
-    check("missing -> pip install", ok is True and len(calls) == 1 and "install" in calls[0]
-          and "Pillow>=9.0.0" in calls[0] and "--target" not in calls[0], str(calls))
+    def test_every_format(self):
+        T = self.tmp
+        files = {
+            "x.aut": "start: s0\ns0 -a-> s1\ns1 -a,b-> s1\ns0 -!a-> s2\ns2 -*-> s2\n",
+            "x.json": json.dumps({"start": "s0", "transitions": [["s0", "a", "s1"], ["s1", ["a", "b"], "s1"],
+                                                               ["s0", "!a", "s2"], ["s2", "*", "s2"]]}),
+            "d.json": json.dumps({"initial_state": "s0", "input_symbols": ["a", "b", "c"], "transitions": {
+                "s0": {"a": "s1", "!a": "s2"}, "s1": {"a,b": "s1"}, "s2": {"*": "s2"}}}),
+            "o.json": json.dumps({"initial": "s0", "transitions": [
+                {"from": "s0", "symbol": "a", "to": "s1"}, {"from": "s1", "symbol": "a,b", "to": "s1"},
+                {"from": "s0", "symbol": "!a", "to": "s2"}, {"from": "s2", "symbol": "*", "to": "s2"}]}),
+            "x.dot": 'digraph G {\n rankdir=LR;\n node [shape=circle];\n __start [shape=point];\n __start -> s0;\n'
+                     ' s0 -> s1 [label="a"];\n s1 -> s1 [label="a, b"];\n s0 -> s2 [label="!a"];\n s2 -> s2 [label="*"];\n}\n',
+            "y.gv": 'digraph { "" [shape=none]; "" -> "s0"; "s0" -> "s1" [label=a]; "s1" -> "s1" [label="a\\nb"]; '
+                    '"s0" -> "s2" [label="!a"]; "s2" -> "s2" [label="*"]; }',
+            "x.jff": '<?xml version="1.0"?><structure><type>fa</type><automaton>'
+                     '<state id="0" name="s0"><initial/></state><state id="1" name="s1"><final/></state>'
+                     '<state id="2" name="s2"/>'
+                     '<transition><from>0</from><to>1</to><read>a</read></transition>'
+                     '<transition><from>1</from><to>1</to><read>a,b</read></transition>'
+                     '<transition><from>0</from><to>2</to><read>!a</read></transition>'
+                     '<transition><from>2</from><to>2</to><read>*</read></transition></automaton></structure>',
+            "x.xml": '<automaton><states><state id="s0" initial="true"/><state id="s1"/><state id="s2"/></states>'
+                     '<transitions><transition from="s0" to="s1" label="a"/><transition from="s1" to="s1" label="a,b"/>'
+                     '<transition from="s0" to="s2" label="!a"/><transition from="s2" to="s2" label="*"/>'
+                     '</transitions></automaton>',
+            "x.att": "0 1 a\n1 1 a,b\n0 2 !a\n2 2 *\n1\n",
+            "x.fsm": "0 1 a 1.5\n1 1 a,b 0\n0 2 !a\n2 2 *\n",
+            "x.fst": "0 1 a a\n1 1 a,b a,b\n0 2 !a !a\n2 2 * *\n2 0.5\n",
+        }
+        names = {"0": "s0", "1": "s1", "2": "s2"}
+        want = self.expected()
+        for name, text in files.items():
+            p = write(T / name, text)
+            start, delta = self.signature(p)
+            if name.endswith((".att", ".fsm", ".fst")):
+                start, delta = names[start], [((names[s], c), names[t]) for (s, c), t in delta]
+                delta.sort()
+            self.assertEqual((start, delta), want, name)
+            fmt = {"d.json": "json", "o.json": "json", "y.gv": "gv"}.get(name, name.rsplit(".", 1)[1])
+            self.assertEqual(formats.load_automaton(p, fmt).start, formats.load_automaton(p).start)   # --format works
 
-    # normal installation fails (e.g. externally managed Python) -> fallback into .vendor
-    state, calls = {"installed": False}, []
+    def test_detection_without_extension(self):
+        T = self.tmp
+        cases = {"j": '{"start": "a", "transitions": [["a","x","a"]]}', "d": "digraph{ s [shape=point]; s -> a; a -> a [label=x] }",
+                 "x": '<automaton><state id="a" initial="true"/><transition from="a" to="a" label="x"/></automaton>',
+                 "n": "start: a\na -x-> a\n", "t": "0 0 x\n"}
+        for name, text in cases.items():
+            a = formats.load_automaton(write(T / name, text))
+            self.assertEqual(len(a.raw), 1, name)
 
-    def runner_fallback(cmd):
-        calls.append(cmd)
-        if "--target" in cmd:
-            state["installed"] = True
+    def test_errors(self):
+        T = self.tmp
+        bad = {"no_start.json": '{"transitions": [["a","x","b"]]}',
+               "bad.json": "{not json", "eps.dot": "digraph{ s [shape=point]; s->a; a->a [label=eps] }",
+               "nolabel.dot": "digraph{ s [shape=point]; s->a; a->b }", "two_starts.dot":
+               "digraph{ s [shape=point]; t [shape=point]; s->a; t->b; a->b [label=x] }",
+               "eps.att": "0 1 <eps>\n", "eps.jff": '<structure><type>fa</type><automaton><state id="0"><initial/></state>'
+               '<transition><from>0</from><to>0</to><read/></transition></automaton></structure>',
+               "tm.jff": "<structure><type>turing</type><automaton/></structure>", "empty.att": "\n"}
+        for name, text in bad.items():
+            with self.assertRaises(AutomatonError, msg=name):
+                formats.load_automaton(write(T / name, text))
+        with self.assertRaises(AutomatonError):
+            formats.load_automaton(T / "missing.json")
+        with self.assertRaises(AutomatonError):
+            formats.load_automaton(write(T / "x.aut", "start: s\n"), "nonsense")
+
+    def test_accepting_states_are_ignored(self):
+        T = self.tmp
+        A = formats.load_automaton(write(T / "a.aut", "start: s\naccept: t\ns -a-> t\n"))
+        B = formats.load_automaton(write(T / "b.aut", "start: u\nu -a-> v\n"))
+        self.assertEqual(A.declared_accepting, ["t"])
+        A.compile(["a"]), B.compile(["a"])
+        r = Mapper(A, B).analyze("s", STRONG, EVERY, STRICT)           # s is not accepting, but it is mapped
+        self.assertEqual((r.verdict, r.p), (UNIQUE, "u"))
+
+    def test_state_order_follows_the_file(self):
+        a = formats.load_automaton(write(self.tmp / "x.att", "0 1 a\n1 2 b\n2\n"))
+        self.assertEqual(a.states, ["0", "1", "2"])
+
+
+# ------------------------------------------------------------------------------ case files
+class TestCaseFiles(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def load(self, text):
+        return casefile.load_case(write(self.tmp / "case.json", text))
+
+    def test_valid(self):
+        c = self.load(json.dumps({"current_state_in_old_automaton": 3, "title": "t", "expect": {
+            "strong_every/strict": {"verdict": "ambiguous", "possible_states": ["e", "s2"]},
+            "cascade/lenient": {"verdict": "UNIQUE", "possible_states": ["x"], "decided_by": "simple_every"}}}))
+        self.assertEqual((c.state, c.title), ("3", "t"))
+        self.assertEqual(c.expect["strong_every/strict"].verdict, "AMBIGUOUS")
+        self.assertTrue(c.expect["cascade/lenient"].has_decided_by)
+        self.assertEqual(self.load('{"current_state_in_old_automaton": "S2"}').expect, {})
+
+    def test_invalid(self):
+        bad = ["", "  \n", "{}", "[]", "{bad", '{"title": "x"}', '{"current_state_in_old_automaton": ""}',
+               '{"current_state_in_old_automaton": true}', '{"current_state_in_old_automaton": null}',
+               '{"current_state_in_old_automaton": "s", "expect": []}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong/strict": {"verdict": "UNIQUE"}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": {"verdict": "MAYBE"}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": {}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": {"verdict": "UNIQUE", "possible_states": ["a","b"]}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["a"]}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": {"verdict": "UNIQUE", "decided_by": "x"}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"cascade/strict": {"verdict": "UNIQUE", "decided_by": "nope"}}}',
+               '{"current_state_in_old_automaton": "s", "expect": {"strong_every/strict": "UNIQUE a"}}']
+        for text in bad:
+            with self.assertRaises(casefile.CaseError, msg=text):
+                self.load(text)
+        with self.assertRaises(casefile.CaseError):
+            casefile.load_case(self.tmp / "nothing.json")
+
+    def test_unknown_top_level_key_is_a_warning(self):
+        c = self.load('{"current_state_in_old_automaton": "s", "color": 1}')
+        self.assertEqual(len(c.warnings), 1)
+
+    def test_check_expectations(self):
+        A, B = load_pair(ROOT / "examples/02_tricky_ambiguous/tricky_old.json",
+                         ROOT / "examples/02_tricky_ambiguous/tricky_new.json")
+        m = Mapper(A, B)
+        results = {(d, mo, p): m.analyze("S2", d, mo, p) for p in (STRICT, LENIENT) for d, mo in CASCADE_ORDER}
+        cascades = {p: run_cascade({(d, mo): r for (d, mo, pp), r in results.items() if pp == p}, p)
+                    for p in (STRICT, LENIENT)}
+        c = self.load(json.dumps({"current_state_in_old_automaton": "S2", "expect": {
+            "strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["e", "s2"]},
+            "simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["s2"]},
+            "strong_existence/lenient": {"verdict": "AMBIGUOUS"},
+            "cascade/strict": {"verdict": "UNIQUE", "possible_states": ["s2"], "decided_by": "simple_every"}}}))
+        checks = casefile.check_expectations(c, results, cascades)
+        self.assertEqual(len(checks), 4)
+        self.assertTrue(all(ch.ok for ch in checks))
+        c = self.load(json.dumps({"current_state_in_old_automaton": "S2", "expect": {
+            "strong_every/strict": {"verdict": "AMBIGUOUS", "possible_states": ["e", "zz"]},
+            "simple_every/strict": {"verdict": "AMBIGUOUS"},
+            "cascade/strict": {"verdict": "UNIQUE", "decided_by": "strong_every"}}}))
+        self.assertEqual([ch.ok for ch in casefile.check_expectations(c, results, cascades)], [False, False, False])
+        # only the combinations that were run are checked
+        only = {k: v for k, v in results.items() if k[2] == STRICT}
+        self.assertEqual(len(casefile.check_expectations(
+            self.load(json.dumps({"current_state_in_old_automaton": "S2", "expect": {
+                "strong_every/lenient": {"verdict": "UNIQUE"}}})), only, {})), 0)
+
+
+class TestExampleFolders(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name) / "examples"
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def make(self, rel, files=("x_old.aut", "x_new.aut", "case.json")):
+        for f in files:
+            write(self.root / rel / f, "start: s\ns -a-> s\n" if f.endswith(".aut") else '{"current_state_in_old_automaton": "s"}')
+
+    def test_nested_discovery(self):
+        self.make("01_a")
+        self.make("group/02_b")
+        self.make("group/deeper/more/03_c", ("p_old.json", "q_new.json", "case.json"))
+        ex, errors = casefile.discover_examples(self.root)
+        self.assertEqual(errors, [])
+        self.assertEqual([e.rel.as_posix() for e in ex], ["01_a", "group/02_b", "group/deeper/more/03_c"])
+        self.assertEqual((ex[2].old.name, ex[2].new.name), ("p_old.json", "q_new.json"))
+
+    def test_problems_are_errors(self):
+        self.make("no_case", ("x_old.aut", "x_new.aut"))
+        self.make("no_old", ("x_new.aut", "case.json"))
+        self.make("two_new", ("x_old.aut", "x_new.aut", "y_new.aut", "case.json"))
+        (self.root / "empty_leaf").mkdir()
+        self.make("fine")
+        ex, errors = casefile.discover_examples(self.root)
+        self.assertEqual([e.rel.name for e in ex], ["fine"])
+        text = "\n".join(errors)
+        for name in ("no_case", "no_old", "two_new", "empty_leaf"):
+            self.assertIn(name, text)
+        with self.assertRaises(casefile.CaseError):
+            casefile.discover_examples(self.root / "missing")
+
+    def test_select(self):
+        for r in ("01_a", "group/02_b", "group/03_c"):
+            self.make(r)
+        ex, _ = casefile.discover_examples(self.root)
+        names = lambda f: [e.rel.as_posix() for e in casefile.select_examples(ex, f)]       # noqa: E731
+        self.assertEqual(names([]), ["01_a", "group/02_b", "group/03_c"])
+        self.assertEqual(names(["02"]), ["group/02_b"])
+        self.assertEqual(names(["group"]), ["group/02_b", "group/03_c"])
+        self.assertEqual(names(["01_a", "group/03_c"]), ["01_a", "group/03_c"])
+        with self.assertRaises(casefile.CaseError):
+            casefile.select_examples(ex, ["zzz"])
+
+
+# ------------------------------------------------------------------------ environment
+class TestEnvironment(unittest.TestCase):
+    def test_requirements_parsing_and_versions(self):
+        reqs = environment.parse_requirements("# c\nPillow>=9.0.0  # x\n\n-r other.txt\nfoo == 1.2\nbar\n")
+        self.assertEqual([(r.name, r.op, r.version) for r in reqs], [("Pillow", ">=", "9.0.0"), ("foo", "==", "1.2"), ("bar", "", "")])
+        cmp = environment._cmp
+        self.assertEqual(cmp((9, 0), (9, 0, 0)), 0)
+        self.assertEqual(cmp((10, 1), (9, 5)), 1)
+        self.assertEqual(cmp((9, 2), (9, 10)), -1)
+        self.assertFalse(environment.satisfied(environment.Requirement("no-such-package-xyz", "", "", "no-such-package-xyz")))
+
+    def test_ensure_requirements(self):
+        td = tempfile.TemporaryDirectory()
+        t = Path(td.name)
+        req = write(t / "requirements.txt", "somepkg>=1.0\n")
+        msgs, calls = [], []
+        # already satisfied: no installation
+        self.assertTrue(environment.ensure_requirements(req, out=msgs.append, check=lambda r: True,
+                                                        runner=lambda c: calls.append(c) or True, vendor=t / "v"))
+        self.assertEqual(calls, [])
+        # missing and the normal installation works
+        state = {"ok": False}
+        def runner(cmd):
+            calls.append(cmd)
+            state["ok"] = True
             return True
-        return False
-    msgs, out = quiet()
-    ok = ENV.ensure_requirements(req, runner=runner_fallback, check=lambda r: state["installed"], out=out, vendor=vendor)
-    check("normal install fails -> --target .vendor", ok is True and len(calls) == 2 and "--target" in calls[1]
-          and str(vendor) in calls[1], str(calls))
-    state, calls = {"installed": False}, []
-    ok = ENV.ensure_requirements(req, runner=runner_fallback, check=lambda r: state["installed"], out=quiet()[1],
-                                 vendor=vendor, force_target=True)
-    check("force_target goes straight to --target", ok and len(calls) == 1 and "--target" in calls[0])
+        self.assertTrue(environment.ensure_requirements(req, out=msgs.append, check=lambda r: state["ok"], runner=runner, vendor=t / "v"))
+        self.assertEqual(len(calls), 1)
+        self.assertIn("somepkg>=1.0", calls[0])
+        # the normal installation fails, --target into the vendor folder works
+        calls.clear(); state["ok"] = False
+        def runner2(cmd):
+            calls.append(cmd)
+            if "--target" in cmd:
+                state["ok"] = True
+                return True
+            return False
+        self.assertTrue(environment.ensure_requirements(req, out=msgs.append, check=lambda r: state["ok"], runner=runner2, vendor=t / "v"))
+        self.assertEqual(len(calls), 2)
+        self.assertIn(str(t / "v"), calls[1])
+        # everything fails: no exception, only a warning, result False
+        msgs.clear()
+        self.assertFalse(environment.ensure_requirements(req, out=msgs.append, check=lambda r: False,
+                                                         runner=lambda c: False, vendor=t / "v"))
+        self.assertTrue(any("could not install" in m for m in msgs))
+        # automatic installation switched off
+        calls.clear(); msgs.clear()
+        self.assertFalse(environment.ensure_requirements(req, skip=True, out=msgs.append, check=lambda r: False,
+                                                         runner=lambda c: calls.append(c) or True, vendor=t / "v"))
+        self.assertEqual(calls, [])
+        td.cleanup()
 
-    # nothing works: no exception, a clear message, False
-    msgs, out = quiet()
-    ok = ENV.ensure_requirements(req, runner=lambda cmd: False, check=lambda r: False, out=out, vendor=vendor)
-    check("installation impossible -> False and a hint", ok is False and any("pip install -r" in m for m in msgs)
-          and any("Pillow" in m for m in msgs), str(msgs))
+    def test_find_dot(self):
+        td = tempfile.TemporaryDirectory()
+        t = Path(td.name)
+        pf = t / "Program Files"
+        for sub in ("Graphviz 2.38", "Graphviz", "Graphviz 12.2.1"):
+            write(pf / sub / "bin" / "dot.exe", "")
+        env = {"ProgramFiles": str(pf)}
+        found = environment.find_dot(env, "win32", which=lambda n: None)
+        self.assertEqual(Path(found).parent.parent.name, "Graphviz")              # the unversioned folder first
+        # PATH wins over the standard folders; GRAPHVIZ_DOT wins over everything
+        self.assertEqual(environment.find_dot(env, "win32", which=lambda n: "C:/x/dot.exe"), "C:/x/dot.exe")
+        mine = write(t / "mine" / "dot.exe", "")
+        self.assertEqual(environment.find_dot({**env, "GRAPHVIZ_DOT": str(mine)}, "win32", which=lambda n: "C:/x/dot.exe"), str(mine))
+        self.assertEqual(environment.find_dot_with_source(env, "win32", which=lambda n: None)[1], "standard install folder")
+        # versioned folders only: the newest one
+        for sub in ("Graphviz", ):
+            os.remove(pf / sub / "bin" / "dot.exe")
+        found = environment.find_dot(env, "win32", which=lambda n: None)
+        self.assertEqual(Path(found).parent.parent.name, "Graphviz 12.2.1")
+        self.assertIn("winget", environment.install_hint("win32"))
+        self.assertIn("brew", environment.install_hint("darwin"))
+        td.cleanup()
 
-    # switched off (argument and environment variable)
-    calls = []
-    msgs, out = quiet()
-    ok = ENV.ensure_requirements(req, skip=True, runner=lambda cmd: calls.append(cmd) or True, check=lambda r: False,
-                                 out=out, vendor=vendor)
-    check("skip=True: nothing installed", ok is False and not calls and any("off" in m for m in msgs), str(msgs))
-    old_env = os.environ.get(ENV.SKIP_ENV)
-    os.environ[ENV.SKIP_ENV] = "1"
-    try:
-        ok = ENV.ensure_requirements(req, runner=lambda cmd: calls.append(cmd) or True, check=lambda r: False,
-                                     out=quiet()[1], vendor=vendor)
-        check(f"{ENV.SKIP_ENV}=1: nothing installed", ok is False and not calls)
-    finally:
-        if old_env is None:
-            del os.environ[ENV.SKIP_ENV]
-        else:
-            os.environ[ENV.SKIP_ENV] = old_env
-    msgs, out = quiet()
-    check("missing requirements file is not fatal", ENV.ensure_requirements(work / "none.txt", out=out) is True
-          and any("not found" in m for m in msgs))
-    check("the project's requirements.txt lists Pillow",
-          any(r.name.lower() == "pillow" for r in ENV.parse_requirements(ENV.REQUIREMENTS.read_text())))
-
-    # Graphviz: a fake "standard Windows installation" in a temporary folder
-    pf = work / "Program Files"
-    pf86 = work / "Program Files (x86)"
-    for folder in (pf / "Graphviz 2.38" / "bin", pf / "Graphviz" / "bin", pf86 / "Graphviz2.38" / "bin"):
-        folder.mkdir(parents=True)
-        (folder / "dot.exe").write_text("")
-    env = {"ProgramFiles": str(pf), "ProgramFiles(x86)": str(pf86)}
-    nowhere = lambda name: None                                              # "dot" is not on the PATH
-    found = ENV.find_dot(env, "win32", nowhere)
-    check("Windows: found in Program Files\\Graphviz\\bin (the unversioned folder wins)",
-          found == str(pf / "Graphviz" / "bin" / "dot.exe"), str(found))
-    (pf / "Graphviz" / "bin" / "dot.exe").unlink()
-    found = ENV.find_dot(env, "win32", nowhere)
-    check("Windows: otherwise a versioned folder", found == str(pf / "Graphviz 2.38" / "bin" / "dot.exe"), str(found))
-    (pf / "Graphviz 2.38" / "bin" / "dot.exe").unlink()
-    found = ENV.find_dot(env, "win32", nowhere)
-    check("Windows: Program Files (x86) as well", found == str(pf86 / "Graphviz2.38" / "bin" / "dot.exe"), str(found))
-    nothing = ENV.find_dot({"ProgramFiles": str(work / "empty")}, "win32", nowhere)
-    # on a real Windows machine the literal default folders (C:\\Program Files ...) may really exist
-    check("Windows: nothing installed -> None", nothing is None or sys.platform.startswith("win"), str(nothing))
-    local = work / "Local"
-    (local / "Programs" / "Graphviz" / "bin").mkdir(parents=True)
-    (local / "Programs" / "Graphviz" / "bin" / "dot.exe").write_text("")
-    found = ENV.find_dot({"LOCALAPPDATA": str(local)}, "win32", nowhere)
-    check("Windows: per-user installation (LOCALAPPDATA\\Programs)",
-          found == str(local / "Programs" / "Graphviz" / "bin" / "dot.exe"), str(found))
-    check("PATH wins over the standard folders", ENV.find_dot(env, "win32", lambda name: "C:/tools/dot.exe")
-          == "C:/tools/dot.exe")
-    explicit = work / "my_dot.exe"
-    explicit.write_text("")
-    check("GRAPHVIZ_DOT wins over everything", ENV.find_dot(dict(env, GRAPHVIZ_DOT=str(explicit)), "win32",
-                                                            lambda name: "C:/tools/dot.exe") == str(explicit))
-    check("GRAPHVIZ_DOT pointing nowhere is ignored", ENV.find_dot(dict(env, GRAPHVIZ_DOT=str(work / "no")),
-                                                                   "win32", lambda name: "x/dot") == "x/dot")
-    hints = {pf_: ENV.install_hint(pf_) for pf_ in ("win32", "darwin", "linux")}
-    check("install hints", "winget" in hints["win32"] and "graphviz.org" in hints["win32"]
-          and "brew install graphviz" in hints["darwin"] and "apt install graphviz" in hints["linux"]
-          and ENV.DOT_ENV in hints["linux"])
-    check("dot_environment puts the folder of dot first on the PATH",
-          ENV.dot_environment(str(explicit))["PATH"].split(os.pathsep)[0] == str(work))
+    @unittest.skipUnless(HAVE_DOT, "Graphviz is not installed")
+    def test_report(self):
+        lines = []
+        environment.environment_report(lines.append)
+        text = "\n".join(lines)
+        for key in ("Python", "Graphviz", "package"):
+            self.assertIn(key, text)
 
 
-# ------------------------------------------------- pictures and the command line
-def pictures_available():
-    if ENV.find_dot() is None:
-        return "Graphviz (dot) is not installed"
-    try:
-        import PIL                                                  # noqa: F401
-    except ImportError:
-        return "Pillow is not installed"
-    return ""
+# ------------------------------------------------------------------------ pictures & CLI
+class TestPicturesAndCli(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.ex = ROOT / "examples" / "02_tricky_ambiguous"
 
+    def tearDown(self):
+        self._td.cleanup()
 
-def test_pictures():
-    print("pictures and command line")
-    import argparse
-    import map_state as MS
-    import visualize as V
-    check("parse_pictures", MS.parse_pictures("all") == ("separate", "combined", "grid")
-          and MS.parse_pictures("grid") == ("grid",) and MS.parse_pictures("grid,separate") == ("separate", "grid"))
-    try:
-        MS.parse_pictures("both")
-        check("parse_pictures rejects unknown kinds", False)
-    except argparse.ArgumentTypeError:
-        pass
-    for old_name in ("weak", "strong_and_weak", "reverse"):
-        with contextlib.redirect_stderr(io.StringIO()):
-            try:
-                MS.main(["a", "b", "c", "--definition", old_name])
-                check(f"'{old_name}' is not accepted any more", False)
-            except SystemExit as e:
-                check(f"'{old_name}' is not accepted any more", e.code == 2)
+    def cli(self, *args):
+        (code, text) = quiet(map_state.main, list(args) + ["--no-install"])
+        return code, text
 
-    # geometry of the table picture, computed by hand:  x0 = 10 + 50 + 5 = 65, y0 = 10 + 40 + 5 + 30 + 5 = 90
-    xs, ys, w, h = V.grid_layout([100, 200, 150], [80, 90], left=50, head_h=40, top=30, margin=10, gap=5)
-    check("grid_layout", (xs, ys, w, h) == ([65, 170, 375], [90, 175], 535, 275), str((xs, ys, w, h)))
-    xs, ys, w, h = V.grid_layout([100], [80], left=0, head_h=0, top=0, margin=10, gap=5)
-    check("grid_layout without captions", (xs, ys, w, h) == ([10], [10], 120, 100), str((xs, ys, w, h)))
+    def test_grid_layout(self):
+        xs, ys, w, h = visualize.grid_layout([100, 100, 100, 100], [50, 60], 30, 40, 20, margin=10, gap=5,
+                                             groups=[2, 2], group_gap=25)
+        self.assertEqual(xs, [10 + 30 + 5, 10 + 30 + 5 + 105, 10 + 30 + 5 + 210 + 20, 10 + 30 + 5 + 315 + 20])
+        self.assertEqual(ys[0], 10 + 40 + 5 + 20 + 5)
+        self.assertEqual(w, xs[-1] + 100 + 10)
+        self.assertEqual(h, ys[-1] + 60 + 10)
+        with self.assertRaises(ValueError):
+            visualize.grid_layout([1, 2], [1], 0, 0, 0, groups=[3])
 
-    # run_examples.py has the same defaults as map_state.py: all 6 modes, explained (here without pictures)
-    proc = subprocess.run([sys.executable, str(ROOT / "run_examples.py"), "15", "--no-visualize"],
-                          capture_output=True, text=True, cwd=str(ROOT))
-    headers = [f"--- {df} / {po} " for df in M.DEFINITION_NAMES for po in ("strict", "lenient")]
-    check("run_examples default: exit code 0", proc.returncode == 0, proc.stderr[-300:])
-    check("run_examples default: all 6 modes, in explain mode", all(h in proc.stdout for h in headers)
-          and "Step 4." in proc.stdout)
-    check("run_examples default: all 6 combinations are checked against 'expect'",
-          "1 example(s) run; 6/6 checks" in proc.stdout, proc.stdout[-200:])
+    def test_grid_mode_order(self):
+        self.assertEqual(visualize.GRID_MODE_ORDER, (EVERY, EXISTENCE))
 
-    why = pictures_available()
-    if why:
-        print(f"  (picture tests skipped: {why})")
-        return
-    from PIL import Image
-    ex = EX / "02_tricky_ambiguous"
-    A, B = load_pair(ex / "old.json", ex / "new.json")
-    work = Path(tempfile.mkdtemp())
-    real = V._dot_bytes
-    for defs, pols, cells, calls in (((M.STRONG, M.SIMPLE, M.EXISTENCE), (M.STRICT, M.LENIENT), 6, 12),   # 3x2
-                                     ((M.STRONG, M.SIMPLE, M.EXISTENCE), (M.STRICT,), 3, 8),            # 3x1
-                                     ((M.EXISTENCE,), (M.STRICT, M.LENIENT), 2, 6)):                   # 1x2
-        results = [(d, p, M.analyze(A, B, "S2", d, p)) for d in defs for p in pols]
-        counter = []
-        V._dot_bytes = lambda *a, _c=counter, **k: _c.append(1) or real(*a, **k)
+    def test_modes_caption(self):
+        from mapping import CRITERIA
+        U = [(c, p) for c in CRITERIA for p in (STRICT, LENIENT)]
+        self.assertEqual(visualize._modes_caption(U, U), "all modes")
+        self.assertEqual(visualize._modes_caption([(c, p) for c in CRITERIA[:2] for p in (STRICT, LENIENT)], U),
+                         "strong_every + simple_every, both policies")
+        self.assertEqual(visualize._modes_caption([("strong_every", STRICT)], U), "strict: strong_every")
+        self.assertEqual(visualize._modes_caption([(c, STRICT) for c in CRITERIA], U), "strict: all criteria")
+
+    def test_parse_visualize(self):
+        pv = map_state.parse_visualize
+        self.assertEqual(pv("all"), map_state.PICTURE_KINDS)
+        self.assertEqual(pv("none"), ())
+        self.assertEqual(pv("grid,separate"), ("separate", "grid"))
+        with self.assertRaises(Exception):
+            pv("pictures")
+
+    def test_combos(self):
+        self.assertEqual(len(map_state.combos()), 8)
+        self.assertEqual(map_state.combos("strong", "every", "strict"), [("strong", "every", "strict")])
+        self.assertEqual(map_state.combos("simple", "all", "lenient"),
+                         [("simple", "every", "lenient"), ("simple", "existence", "lenient")])
+        self.assertEqual([c[:2] for c in map_state.combos("all", "all", "strict")], list(CASCADE_ORDER))
+
+    def test_cli_text(self):
+        code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2",
+                              "--visualize", "none")
+        self.assertEqual(code, 0)
+        for s in ("[strong_every/strict]", "[simple_existence/lenient]", "[cascade/strict]", "decided by simple_every",
+                  "Summary for state 'S2'", '"a a a b a a"'):
+            self.assertIn(s, text)
+        code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2",
+                              "--visualize", "none", "--definition", "strong", "--mode", "every", "--policy", "strict")
+        self.assertIn("[strong_every/strict]", text)
+        self.assertNotIn("simple_every", text)
+        self.assertNotIn("cascade", text)                  # the cascade needs all four criteria
+        code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "Nope", "--visualize", "none")
+        self.assertEqual(code, 2)
+
+    def test_cli_case_file_and_expectations(self):
+        old, new = self.ex / "tricky_old.json", self.ex / "tricky_new.json"
+        case = write(self.tmp / "case.json", json.dumps({"current_state_in_old_automaton": "S2", "expect": {
+            "strong_every/strict": {"verdict": "UNIQUE"}}}))
+        code, text = self.cli(str(old), str(new), str(case), "--visualize", "none")
+        self.assertEqual(code, 1)
+        self.assertIn("MISMATCH [strong_every/strict]", text)
+        code, text = self.cli(str(old), str(new), str(self.tmp / "missing.json"), "--visualize", "none")
+        self.assertEqual(code, 2)
+
+    def test_all_states(self):
+        code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "--all-states")
+        self.assertEqual(code, 0)
+        self.assertIn("all states of A", text)
+        for st in ("S0", "S1", "S2", "S3", "E"):
+            self.assertIn(f"\n  {st} ", text)
+        for name in ("state", "strong_every", "simple_every", "simple_existence", "strong_existence", "cascade"):
+            self.assertIn(name, text)
+
+    def test_max_simple_nodes_option(self):
+        n = 8
+        old = write(self.tmp / "ladder_old.aut", "start: s0\n" + "".join(f"s{i} -a,b-> s{i + 1}\n" for i in range(n)))
+        new = write(self.tmp / "ladder_new.aut", "start: t0\nt0 -*-> t0\n")
+        base = [str(old), str(new), f"s{n}", "--visualize", "none", "--definition", "simple"]
+        code, text = self.cli(*base)                                      # default limit: fine
+        self.assertEqual(code, 0, text)
+        code, text = self.cli(*base, "--max-simple-nodes", "50")          # too small: a clear error
+        self.assertEqual(code, 2)
+        self.assertIn("exceeded the limit of 50 search nodes", text)
+        self.assertIn("--max-simple-nodes", text)
+        code, text = self.cli(*base, "--max-simple-nodes", "0")           # 0 = no limit
+        self.assertEqual(code, 0, text)
+        code, text = self.cli(*base, "--max-simple-nodes", "1,000")       # a thousand separator is fine
+        self.assertEqual(code, 0, text)
+        code, text = self.cli(old and str(old), str(new), "--all-states", "--definition", "simple",
+                              "--max-simple-nodes", "50")
+        self.assertEqual(code, 2)
+        for bad in ("-1", "many"):
+            with self.assertRaises(SystemExit):
+                self.cli(*base, "--max-simple-nodes", bad)
+
+    def test_check_env(self):
+        code, text = self.cli("--check-env")
+        self.assertIn("Python", text)
+        self.assertIn(code, (0, 1))
+
+    def test_missing_graphviz_is_not_fatal(self):
+        """No Graphviz: the text result is complete, the pictures are replaced by .dot files and one message."""
+        old_find = visualize.find_dot
+        visualize.find_dot = lambda: None
         try:
-            out = V.render_grid(A, B, results, work / f"grid_{len(defs)}x{len(pols)}.png")
+            out = self.tmp / "images"
+            code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2",
+                                  "--images-dir", str(out), "--visualize", "separate,combined")
         finally:
-            V._dot_bytes = real
-        img = Image.open(out)
-        check(f"grid {len(defs)}x{len(pols)}: {cells} cell pictures + captions",
-              len(counter) == calls, f"{len(counter)} dot runs, expected {calls}")
-        check(f"grid {len(defs)}x{len(pols)}: a real picture", img.width > 800 and img.height > 400, str(img.size))
-    big = Image.open(work / "grid_3x2.png").size
-    check("3x2 is wider than 1x2 and taller than 3x1", big[0] > Image.open(work / "grid_1x2.png").size[0]
-          and big[1] > Image.open(work / "grid_3x1.png").size[1])
+            visualize.find_dot = old_find
+        self.assertEqual(code, 0, text)
+        self.assertEqual(text.count("[no image]"), 1)                  # reported once, not for every picture
+        self.assertIn("Graphviz was not found", text)
+        self.assertIn("Summary for state 'S2'", text)
+        self.assertTrue(list((out / "tricky_old_to_tricky_new").glob("*.dot")))
 
-    # file names and the choice of pictures
-    def made(**kw):
-        d = Path(tempfile.mkdtemp())
-        MS.solve(ex / "old.json", ex / "new.json", "S2", images_dir=d, label="x", out=lambda *a: None, **kw)
-        return sorted(f.name for f in d.iterdir())
-    allp = made(definition="all", policy="all")
-    check("all/all: 6 separate + __all.png + __grid.png", allp == sorted(
-        [f"x__{d}_{p}.png" for d in M.DEFINITION_NAMES for p in ("strict", "lenient")] + ["x__all.png", "x__grid.png"]),
-          str(allp))
-    check("all/strict: grid_all_strict and combined_all_strict", made(definition="all", policy="strict", picture="grid,combined")
-          == ["x__combined_all_strict.png", "x__grid_all_strict.png"])
-    check("picture=grid: only the table", made(definition="all", policy="all", picture="grid") == ["x__grid.png"])
-    check("one mode: only its own picture", made(definition="existence", policy="strict") == ["x__existence_strict.png"])
-    check("--no-visualize: no pictures", made(definition="all", policy="all", visualize_=False) == [])
+    def test_missing_pillow_skips_only_the_table_picture(self):
+        old_import = visualize._import_pillow
 
-    # the default launch of the task:  python map_state.py old.json new.json current_state_in_old
-    d = Path(tempfile.mkdtemp())
-    proc = subprocess.run([sys.executable, str(ROOT / "map_state.py"), str(ex / "old.json"), str(ex / "new.json"),
-                           "S2", "--images-dir", str(d)], capture_output=True, text=True, cwd=str(ROOT))
-    headers = [f"--- {df} / {po} " for df in M.DEFINITION_NAMES for po in ("strict", "lenient")]
-    check("default launch: exit code 0", proc.returncode == 0, proc.stderr[-300:])
-    check("default launch: all 6 modes, in explain mode", all(h in proc.stdout for h in headers)
-          and "Step 4." in proc.stdout)
-    check("default launch: relation blocks", "relation strong -> simple" in proc.stdout
-          and "relation simple -> existence" in proc.stdout)
-    check("default launch: 6 + 2 pictures", len(list(d.iterdir())) == 8, str(sorted(f.name for f in d.iterdir())))
-    d = Path(tempfile.mkdtemp())
-    proc = subprocess.run([sys.executable, str(ROOT / "run_examples.py"), "15", "--images-dir", str(d)],
-                          capture_output=True, text=True, cwd=str(ROOT))
-    check("run_examples default: 6 + 2 pictures", proc.returncode == 0 and len(list(d.iterdir())) == 8,
-          str(sorted(f.name for f in d.iterdir())) + proc.stderr[-200:])
+        def broken():
+            raise visualize.PillowMissing("the table picture needs the Pillow package")
+        visualize._import_pillow = broken
+        try:
+            out = self.tmp / "images"
+            code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2",
+                                  "--images-dir", str(out), "--visualize", "combined,grid")
+        finally:
+            visualize._import_pillow = old_import
+        self.assertEqual(code, 0, text)
+        self.assertIn("[no image] the table picture needs the Pillow package", text)
+        names = [p.name for p in (out / "tricky_old_to_tricky_new").iterdir()]
+        if HAVE_DOT:
+            self.assertIn("tricky_old_to_tricky_new_S2__all.png", names)     # the other pictures are still made
+        self.assertFalse(any("__grid" in n for n in names))
+
+    @unittest.skipUnless(HAVE_DOT, "Graphviz is not installed")
+    def test_pictures(self):
+        out = self.tmp / "images"
+        code, text = self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2",
+                              "--images-dir", str(out))
+        self.assertEqual(code, 0, text)
+        folder = out / "tricky_old_to_tricky_new"
+        files = sorted(p.name for p in folder.iterdir())
+        self.assertEqual(len([f for f in files if "__strong_every_" in f or "__simple_" in f or "__strong_existence_" in f]), 8)
+        self.assertIn("tricky_old_to_tricky_new_S2__all.png", files)
+        self.assertIn("tricky_old_to_tricky_new_S2__grid.png", files)
+        self.assertIn("tricky_old_to_tricky_new_S2__report.txt", files)
+        for f in files:
+            if f.endswith(".png"):
+                self.assertEqual((folder / f).read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        # a selection that is not "everything" gets its own names
+        out2 = self.tmp / "images2"
+        self.cli(str(self.ex / "tricky_old.json"), str(self.ex / "tricky_new.json"), "S2", "--images-dir", str(out2),
+                 "--definition", "simple", "--visualize", "grid,combined")
+        names = sorted(p.name for p in (out2 / "tricky_old_to_tricky_new").iterdir())
+        self.assertTrue(any("__grid_simple_every+simple_existence_strict+lenient" in n for n in names), names)
+        self.assertTrue(any("__combined_" in n for n in names), names)
+
+    @unittest.skipUnless(HAVE_DOT, "Graphviz is not installed")
+    def test_every_example_renders_in_all_modes(self):
+        """Every example of the project: every mode draws (also unreachable / stuck / skip / wildcard cases)."""
+        out = self.tmp / "images"
+        code, text = quiet(run_examples.main, ["--images-dir", str(out), "--no-install"])
+        self.assertEqual(code, 0, text[-3000:])
+        n_examples = len(casefile.discover_examples(ROOT / "examples")[0])
+        reports = list(out.rglob("*__report.txt"))
+        self.assertEqual(len(reports), n_examples)
+        self.assertEqual(len(list(out.rglob("*__grid.png"))), n_examples)
+        self.assertEqual(len(list(out.rglob("*__all.png"))), n_examples)
+        self.assertIn("expectations passed", text)
 
 
-GROUPS = {"formats": test_formats, "algorithm": test_algorithm, "relation": test_relation,
-          "environment": test_environment, "pictures": test_pictures}
+class TestRunExamples(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.examples = self.tmp / "examples"
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def make(self, rel, state="s", expect=None, old="start: s\ns -a-> t\n", new="start: u\nu -a-> v\n"):
+        d = self.examples / rel
+        write(d / "x_old.aut", old)
+        write(d / "x_new.aut", new)
+        case = {"current_state_in_old_automaton": state}
+        if expect is not None:
+            case["expect"] = expect
+        write(d / "case.json", json.dumps(case))
+        return d
+
+    def run_all(self, *args):
+        return quiet(run_examples.main, ["--examples-dir", str(self.examples), "--images-dir", str(self.tmp / "images"),
+                                         "--visualize", "none", "--no-install", *args])
+
+    def test_structure_of_the_results_is_the_same(self):
+        self.make("a/b/01_deep", "t", {"simple_every/strict": {"verdict": "UNIQUE", "possible_states": ["v"]}})
+        self.make("02_flat", "s")
+        code, text = self.run_all()
+        self.assertEqual(code, 0, text)
+        self.assertTrue((self.tmp / "images/a/b/01_deep/01_deep__report.txt").is_file())
+        self.assertTrue((self.tmp / "images/02_flat/02_flat__report.txt").is_file())
+        self.assertIn("2 example(s): 2 ok", text)
+
+    def test_mismatch_gives_exit_code_1(self):
+        self.make("01", "t", {"strong_every/strict": {"verdict": "STUCK"}})
+        code, text = self.run_all()
+        self.assertEqual(code, 1)
+        self.assertIn("MISMATCH", text)
+
+    def test_errors(self):
+        self.make("01_ok")
+        (self.examples / "02_bad").mkdir()
+        write(self.examples / "02_bad/x_old.aut", "start: s\n")
+        code, text = self.run_all()                               # missing files: nothing is run
+        self.assertEqual(code, 2)
+        self.assertIn("02_bad", text)
+        self.assertIn("no file <name>_new.<ext>", text)
+        self.assertFalse((self.tmp / "images").exists())
+
+    def test_empty_case_is_an_error(self):
+        d = self.make("01_ok")
+        write(d / "case.json", "")
+        code, text = self.run_all()
+        self.assertEqual(code, 2)
+        self.assertIn("empty", text)
+
+    def test_state_not_in_automaton_is_an_error(self):
+        self.make("01_ok", "zzz")
+        self.make("02_ok", "s")
+        code, text = self.run_all()
+        self.assertEqual(code, 2)
+        self.assertIn("zzz", text)
+        self.assertTrue((self.tmp / "images/02_ok/02_ok__report.txt").is_file())   # the others are still run
+
+    def test_filter_and_all_states(self):
+        self.make("01_x")
+        self.make("g/02_y")
+        code, text = self.run_all("g")
+        self.assertIn("1 example(s)", text)
+        code, text = self.run_all("--all-states")
+        self.assertEqual(code, 0)
+        self.assertTrue((self.tmp / "images/g/02_y/02_y__all_states.txt").is_file())
+
+    def test_folder_name_filter(self):
+        self.make("target")
+        self.make("nested/target")
+        self.make("target_extra")
+        code, text = self.run_all("--folder_name", "target")
+        self.assertEqual(code, 0, text)
+        self.assertIn("2 example(s): 2 ok", text)
+        self.assertTrue((self.tmp / "images/target/target__report.txt").is_file())
+        self.assertTrue((self.tmp / "images/nested/target/target__report.txt").is_file())
+        self.assertFalse((self.tmp / "images/target_extra/target_extra__report.txt").exists())
+
+    def test_folder_path_filter_with_examples_prefix(self):
+        self.make("discussed_at_meetings/00_Mahrokh")
+        self.make("discussed_at_meetings/00_bc")
+        self.make("Generated_0/01_other")
+        code, text = self.run_all("--folder_name", "examples/discussed_at_meetings")
+        self.assertEqual(code, 0, text)
+        self.assertIn("2 example(s): 2 ok", text)
+        self.assertTrue((self.tmp / "images/discussed_at_meetings/00_Mahrokh/00_Mahrokh__report.txt").is_file())
+        self.assertFalse((self.tmp / "images/Generated_0/01_other/01_other__report.txt").exists())
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or list(GROUPS)            # e.g.  python tests/run_tests.py environment pictures
-    unknown = [n for n in names if n not in GROUPS]
-    if unknown:
-        sys.exit(f"unknown test group(s) {unknown}; choose from {', '.join(GROUPS)}")
-    for name in names:
-        GROUPS[name]()
-    print("ALL TESTS PASSED" if not failures else f"{len(failures)} FAILURE(S): {failures[:5]}")
-    sys.exit(1 if failures else 0)
+    unittest.main(verbosity=1)

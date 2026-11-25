@@ -1,19 +1,21 @@
 """Readers for popular automaton file formats.  The format is detected automatically.
 
-  .json        JSON, several common dialects (see ``_json_to_parts``):
-                 {"start": "S0", "transitions": [["S0", "a", "S1"], ...]}
-                 {"initial_state": "q0", "final_states": [...], "input_symbols": [...],
-                  "transitions": {"q0": {"a": "q1"}, ...}}          (python 'automata-lib' style)
-                 {"transitions": [{"from": "q0", "symbol": "a", "to": "q1"}, ...], ...}
-  .dot / .gv   Graphviz: edges with ``label``; ``doublecircle`` nodes are accepting;
-               the start state is the target of an arrow from an invisible/point node
-  .jff         JFLAP (XML) finite automata
-  .fsm / .att  AT&T / OpenFst text format:  ``src dst label`` per arc, final states on their own lines;
-               the start state is the source of the first arc
-  .aut         the project's own text format (see automaton.py)
+  .json          JSON, several common dialects (see ``_json_to_parts``):
+                   {"start": "S0", "transitions": [["S0", "a", "S1"], ...]}
+                   {"initial_state": "q0", "input_symbols": [...],
+                    "transitions": {"q0": {"a": "q1"}, ...}}              (python 'automata-lib' style)
+                   {"transitions": [{"from": "q0", "symbol": "a", "to": "q1"}, ...], ...}
+  .dot / .gv     Graphviz: edges with ``label``; the start state is the target of an unlabelled arrow
+                 from an invisible node (``shape=point/none``)
+  .jff / .xml    JFLAP (XML) finite automata; ``.xml`` also accepts a simple generic XML layout
+                 (<state id=".." initial="true"/>, <transition from=".." to=".." label=".."/>)
+  .att/.fsm/.fst AT&T / OpenFst text format: ``src dst label [olabel] [weight]`` per arc, final states
+                 on their own lines; the start state is the state of the first line
+  .aut           the project's own text format (see automaton.py)
 
 In every format a transition label may be a letter, a list ``a,b``, ``*`` (any letter) or ``!a`` (any
-letter except a).  If no accepting state is marked, all states are accepting.
+letter except a).  Final / accepting states are read where the format has them, but they are ignored:
+the formal text has no accepting states (every state is admissible).
 """
 from __future__ import annotations
 
@@ -22,14 +24,15 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from automaton import (_KEYVAL, _TRANSITION, Automaton, AutomatonError, build_automaton,
+from automaton import (_KEYVAL, _TRANSITION, EPSILON_NAMES, Automaton, AutomatonError, build_automaton,
                        parse_automaton)
 
-FORMATS = ("auto", "aut", "json", "dot", "jff", "att")
-_EXTENSIONS = {".aut": "aut", ".json": "json", ".dot": "dot", ".gv": "dot",
-               ".jff": "jff", ".jflap": "jff", ".xml": "jff",
-               ".fsm": "att", ".att": "att", ".fst": "att"}
-_EPSILON = {"<eps>", "eps", "epsilon", "\u03b5", "\u03bb", "lambda"}
+# values of the --format option; gv = dot, xml = jff (JFLAP and generic XML), fsm = fst = att
+FORMATS = ("auto", "aut", "json", "dot", "gv", "jff", "xml", "att", "fsm", "fst")
+_PARSER_OF = {"aut": "aut", "json": "json", "dot": "dot", "gv": "dot", "jff": "xml", "xml": "xml",
+              "att": "att", "fsm": "att", "fst": "att"}
+_EXTENSIONS = {".aut": "aut", ".json": "json", ".dot": "dot", ".gv": "gv", ".jff": "jff", ".jflap": "jff",
+               ".xml": "xml", ".fsm": "fsm", ".att": "att", ".fst": "fst"}
 
 
 # ------------------------------------------------------------------- detection
@@ -40,6 +43,7 @@ def _strip_dot_comments(text: str) -> str:
 
 
 def detect_format(path: Path, text: str) -> str:
+    """Name of the format of a file: by extension, otherwise by content."""
     fmt = _EXTENSIONS.get(path.suffix.lower())
     if fmt:
         return fmt
@@ -47,7 +51,7 @@ def detect_format(path: Path, text: str) -> str:
     if s.startswith(("{", "[")):
         return "json"
     if s.startswith("<"):
-        return "jff"
+        return "xml"
     if re.search(r"\b(?:di)?graph\b[^{]*\{", _strip_dot_comments(text)):
         return "dot"
     lines = [ln.split("#", 1)[0].strip() for ln in text.splitlines()]
@@ -213,13 +217,26 @@ def _dot_attrs(s: str) -> dict:
             for m in re.finditer(r'(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|<[^>]*>|[^,;\s\]]+)', s)}
 
 
+def _dot_node_id(raw: str) -> str:
+    """Name of a node in an edge statement: a quoted name is taken as it is, a ':port' suffix is dropped."""
+    raw = raw.strip()
+    if not raw.startswith('"'):
+        raw = re.sub(r":\w+(?::\w+)?$", "", raw)
+    return _unquote(raw)
+
+
+def _dot_label(label: str) -> str:
+    """Line breaks inside a DOT label (\\n, \\l, \\r) separate letters like a comma does."""
+    return re.sub(r"\\[nlr]", ",", label).replace("\n", ",").strip(" ,")
+
+
 def parse_dot(text: str, source: str) -> Automaton:
     nodes, edges = {}, []                      # name -> attrs ; (src, dst, attrs)
-    shape, peripheries, gname = "ellipse", 1, ""
+    shape, gname = "ellipse", ""
 
     def touch(n):
         if n not in nodes:
-            nodes[n] = {"shape": shape, "peripheries": str(peripheries)}
+            nodes[n] = {"shape": shape}
         return nodes[n]
 
     for stmt in _dot_statements(_strip_dot_comments(text)):
@@ -236,11 +253,9 @@ def parse_dot(text: str, source: str) -> Automaton:
         if low in ("node", "edge", "graph"):
             if low == "node":
                 shape = attrs.get("shape", shape)
-                peripheries = int(attrs["peripheries"]) if attrs.get("peripheries", "").isdigit() else peripheries
             continue
         if "->" in head or "--" in head:
-            ids = [_unquote(x) for x in re.split(r"->|--", head)]
-            ids = [re.sub(r":\w+$", "", x) for x in ids]            # drop ports
+            ids = [_dot_node_id(x) for x in re.split(r"->|--", head)]
             for n in ids:
                 touch(n)
             for u, v in zip(ids, ids[1:]):
@@ -250,16 +265,19 @@ def parse_dot(text: str, source: str) -> Automaton:
                 node = touch(_unquote(tok))
                 if "shape" in attrs:
                     node["shape"] = attrs["shape"]
-                if "peripheries" in attrs:
-                    node["peripheries"] = attrs["peripheries"]
-                if "label" in attrs:
-                    node["label"] = attrs["label"]
 
     incoming = {v for _, v, _ in edges}
-    entry = {n for n, a in nodes.items()
-             if n not in incoming and (a["shape"] in ("point", "none", "plaintext", "plain")
-                                       or all(not e[2].get("label", "").strip() for e in edges if e[0] == n)
-                                       and any(e[0] == n for e in edges))}
+
+    def unlabeled(e) -> bool:
+        return not e[2].get("label", "").strip()
+
+    entry = set()                              # invisible nodes that only mark the start state
+    for n, a in nodes.items():
+        outs = [e for e in edges if e[0] == n]
+        if n in incoming or not outs:
+            continue
+        if a["shape"] in ("point", "none", "plaintext", "plain") or all(unlabeled(e) for e in outs):
+            entry.add(n)
     start, real = [], []
     for u, v, a in edges:
         if u in entry and not a.get("label", "").strip():
@@ -273,58 +291,102 @@ def parse_dot(text: str, source: str) -> Automaton:
                              f"'point' node); found {len(set(start))}")
     trs = []
     for u, v, a in real:
-        label = a.get("label", "").strip()
+        label = _dot_label(a.get("label", ""))
         if not label:
             raise AutomatonError(f"{source}: edge {u} -> {v} has no label")
-        if label.lower() in _EPSILON:
+        if label.lower() in EPSILON_NAMES:
             raise AutomatonError(f"{source}: epsilon transitions are not supported (edge {u} -> {v})")
         trs.append((u, label, v))
-    accepting = [n for n, a in nodes.items() if n not in entry and
-                 (a["shape"] in ("doublecircle", "doubleoctagon", "tripleoctagon") or
-                  (a["peripheries"].isdigit() and int(a["peripheries"]) >= 2))]
     states = [n for n in nodes if n not in entry]
-    return build_automaton(source, gname, start[0], trs, states, accepting)
+    return build_automaton(source, gname, start[0], trs, states)
 
 
-# ------------------------------------------------------------------------ JFLAP
-def parse_jff(text: str, source: str) -> Automaton:
+# -------------------------------------------------------------------- JFLAP / XML
+def _local(tag) -> str:
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def _child(el, *names):
+    for ch in el:
+        if _local(ch.tag).lower() in names:
+            return ch
+    return None
+
+
+def _attr_or_child(el, names):
+    """Value of the first attribute / child element of ``el`` with one of the names; (None) if absent."""
+    low = {k.lower(): v for k, v in el.attrib.items()}
+    for n in names:
+        if n in low:
+            return low[n]
+    ch = _child(el, *names)
+    if ch is not None:
+        return (ch.text or "").strip()
+    return None
+
+
+def parse_xml(text: str, source: str) -> Automaton:
+    """JFLAP (.jff) finite automata, or a simple generic XML layout."""
     try:
         root = ET.fromstring(text)
     except ET.ParseError as e:
         raise AutomatonError(f"{source}: invalid XML: {e}") from e
-    auto = root if root.tag == "automaton" else root.find(".//automaton")
-    if auto is None:
-        raise AutomatonError(f"{source}: no <automaton> element (a JFLAP file?)")
-    kind = root.findtext("type")
-    if kind not in (None, "fa"):
-        raise AutomatonError(f"{source}: only finite automata (<type>fa</type>) are supported, got '{kind}'")
+    auto = root if _local(root.tag) == "automaton" else next(
+        (e for e in root.iter() if _local(e.tag) == "automaton"), root)
+    kind = next((e.text or "" for e in root.iter() if _local(e.tag) == "type"), None)
+    if kind is not None and kind.strip() not in ("", "fa"):
+        raise AutomatonError(f"{source}: only finite automata (<type>fa</type>) are supported, got '{kind.strip()}'")
+
+    states = [e for e in auto.iter() if _local(e.tag) == "state"]
+    trans = [e for e in auto.iter() if _local(e.tag) == "transition"]
     names, order, start, accepting = {}, [], [], []
-    for st in auto.findall("state"):
-        sid = st.get("id")
+    for st in states:
+        sid = st.get("id", st.get("name"))
         if sid is None:
             raise AutomatonError(f"{source}: <state> without id")
-        names[sid] = st.get("name") or f"q{sid}"
+        nm = st.get("name")
+        if nm is None:
+            nm = f"q{sid}" if sid.isdigit() else sid
+        names[sid] = nm
     if len(set(names.values())) != len(names):                  # names must be unique
         names = {k: f"{v}#{k}" for k, v in names.items()}
-    for st in auto.findall("state"):
-        n = names[st.get("id")]
+    for st in states:
+        sid = st.get("id", st.get("name"))
+        n = names[sid]
         order.append(n)
-        if st.find("initial") is not None:
+        flag = (st.get("initial") or "").lower() in ("true", "1", "yes")
+        if flag or _child(st, "initial") is not None:
             start.append(n)
-        if st.find("final") is not None:
+        fin = (st.get("final") or st.get("accepting") or "").lower() in ("true", "1", "yes")
+        if fin or _child(st, "final") is not None:
             accepting.append(n)
-    if len(start) != 1:
-        raise AutomatonError(f"{source}: expected exactly one <initial/> state, found {len(start)}")
+    declared_start = auto.get("initial") or auto.get("start")
+    if declared_start and not start:
+        start.append(names.get(declared_start, declared_start))
+    if len(set(start)) != 1:
+        raise AutomatonError(f"{source}: expected exactly one initial state (<initial/>), found {len(set(start))}")
+
+    def resolve(ref, what):
+        if ref in names:
+            return names[ref]
+        if not states:                                  # no <state> elements: states come from the transitions
+            return ref
+        raise AutomatonError(f"{source}: transition refers to an unknown state {what} '{ref}'")
+
     trs = []
-    for tr in auto.findall("transition"):
-        f, t, rd = tr.findtext("from"), tr.findtext("to"), tr.find("read")
-        letter = (rd.text or "").strip() if rd is not None else ""
-        if f not in names or t not in names:
-            raise AutomatonError(f"{source}: transition refers to an unknown state id")
-        if not letter or letter.lower() in _EPSILON:
+    for tr in trans:
+        f = _attr_or_child(tr, ("from", "source", "src"))
+        t = _attr_or_child(tr, ("to", "target", "dst", "dest"))
+        letter = _attr_or_child(tr, ("read", "label", "symbol", "letter", "input", "on"))
+        if f is None or t is None:
+            raise AutomatonError(f"{source}: <transition> needs 'from' and 'to'")
+        if not letter or letter.strip().lower() in EPSILON_NAMES:
             raise AutomatonError(f"{source}: epsilon (lambda) transitions are not supported")
-        trs.append((names[f], letter, names[t]))
-    return build_automaton(source, "", start[0], trs, order, accepting)
+        trs.append((resolve(f, "id"), letter.strip(), resolve(t, "id")))
+    inside = {id(x) for tr in trans for x in tr.iter()}           # <symbol> inside a transition is a label
+    alphabet = [(e.text or "").strip() for e in auto.iter()
+                if _local(e.tag) in ("symbol", "letter") and id(e) not in inside and (e.text or "").strip()]
+    return build_automaton(source, auto.get("name", ""), start[0], trs, order, accepting, alphabet)
 
 
 # ----------------------------------------------------------- AT&T / OpenFst text
@@ -335,16 +397,17 @@ def parse_att(text: str, source: str) -> Automaton:
         if not t:
             continue
         if len(t) >= 3:
-            if t[2].lower() in _EPSILON:
+            if len(t) > 5:
+                raise AutomatonError(f"{source}:{n}: cannot parse line {raw.strip()!r}")
+            if t[2].lower() in EPSILON_NAMES:
                 raise AutomatonError(f"{source}:{n}: epsilon transitions are not supported")
             start = start if start is not None else t[0]
             trs.append((t[0], t[2], t[1]))
-        elif len(t) in (1, 2):
-            finals.append(t[0])                       # "state [weight]"
-        else:
-            raise AutomatonError(f"{source}:{n}: cannot parse line {raw.strip()!r}")
+        else:                                         # "state [weight]": a final state
+            start = start if start is not None else t[0]
+            finals.append(t[0])
     if start is None:
-        raise AutomatonError(f"{source}: no transitions found")
+        raise AutomatonError(f"{source}: the file is empty")
     return build_automaton(source, "", start, trs, accepting=finals)
 
 
@@ -355,11 +418,11 @@ def load_automaton(path, fmt: str = "auto") -> Automaton:
         raise AutomatonError(f"unknown format '{fmt}' (choose from {', '.join(FORMATS)})")
     try:
         text = path.read_text(encoding="utf-8-sig")
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         raise AutomatonError(f"cannot read {path}: {e}") from e
     kind = detect_format(path, text) if fmt == "auto" else fmt
     parser = {"aut": parse_automaton, "json": parse_json, "dot": parse_dot,
-              "jff": parse_jff, "att": parse_att}[kind]
+              "xml": parse_xml, "att": parse_att}[_PARSER_OF[kind]]
     a = parser(text, str(path))
     if not a.name:
         a.name = path.stem

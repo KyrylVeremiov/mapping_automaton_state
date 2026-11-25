@@ -1,0 +1,13 @@
+digraph mod4 {
+  rankdir=LR;
+  __start [shape=point];
+  __start -> r0;
+  r0 -> r1 [label="a"];
+  r1 -> r2 [label="a"];
+  r2 -> r3 [label="a"];
+  r3 -> r0 [label="a"];
+  r0 -> r0 [label="b"];
+  r1 -> r1 [label="b"];
+  r2 -> r2 [label="b"];
+  r3 -> r3 [label="b"];
+}

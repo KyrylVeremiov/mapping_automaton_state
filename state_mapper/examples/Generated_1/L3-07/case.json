@@ -1,0 +1,74 @@
+{
+  "title": "Approval workflow: new mandatory manager step",
+  "description": "Legacy example pattern: one workflow, three different outcomes",
+  "current_state_in_old_automaton": "approved",
+  "expect": {
+    "strong_every/strict": {
+      "verdict": "STUCK"
+    },
+    "simple_every/strict": {
+      "verdict": "STUCK"
+    },
+    "strong_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "approved"
+      ]
+    },
+    "simple_existence/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "approved"
+      ]
+    },
+    "strong_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved",
+        "draft",
+        "sub_large",
+        "sub_large_ok",
+        "sub_small"
+      ]
+    },
+    "simple_every/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved",
+        "sub_large"
+      ]
+    },
+    "strong_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved",
+        "draft",
+        "sub_large",
+        "sub_large_ok",
+        "sub_small"
+      ]
+    },
+    "simple_existence/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved",
+        "sub_large"
+      ]
+    },
+    "cascade/strict": {
+      "verdict": "UNIQUE",
+      "possible_states": [
+        "approved"
+      ],
+      "decided_by": "strong_existence"
+    },
+    "cascade/lenient": {
+      "verdict": "AMBIGUOUS",
+      "possible_states": [
+        "approved",
+        "sub_large"
+      ],
+      "decided_by": null
+    }
+  }
+}

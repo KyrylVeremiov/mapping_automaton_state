@@ -1,0 +1,8 @@
+# '!a' = any letter except a, '*' = any letter
+name: B
+alphabet: a b
+start: u0
+u0 -a-> u1
+u0 -!a-> u2
+u1 -*-> u1
+u2 -*-> u2
