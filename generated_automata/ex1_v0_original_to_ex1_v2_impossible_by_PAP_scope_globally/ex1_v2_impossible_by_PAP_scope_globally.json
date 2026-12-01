@@ -1,0 +1,106 @@
+{
+  "name": "ex1_v2_impossible_by_PAP_scope_globally",
+  "formula": "G (retransmit_request -> (F[0,2] ack))",
+  "propositions": [
+    "ack",
+    "retransmit_request",
+    "win_end",
+    "win_start"
+  ],
+  "start": "s0",
+  "accepting": [
+    "s0"
+  ],
+  "alphabet": [
+    "ack",
+    "retransmit_request",
+    "win_end",
+    "win_start",
+    "tick"
+  ],
+  "states": [
+    "s0",
+    "m1",
+    "m2",
+    "s1",
+    "s2"
+  ],
+  "transitions": [
+    [
+      "s0",
+      "ack",
+      "m1"
+    ],
+    [
+      "s0",
+      "retransmit_request",
+      "m2"
+    ],
+    [
+      "s0",
+      "win_end,win_start,tick",
+      "s0"
+    ],
+    [
+      "m1",
+      "ack,retransmit_request,win_end,win_start",
+      "m1"
+    ],
+    [
+      "m1",
+      "tick",
+      "s0"
+    ],
+    [
+      "m2",
+      "ack",
+      "m1"
+    ],
+    [
+      "m2",
+      "retransmit_request,win_end,win_start",
+      "m2"
+    ],
+    [
+      "m2",
+      "tick",
+      "s1"
+    ],
+    [
+      "s1",
+      "ack",
+      "m1"
+    ],
+    [
+      "s1",
+      "retransmit_request,win_end,win_start",
+      "s1"
+    ],
+    [
+      "s1",
+      "tick",
+      "s2"
+    ],
+    [
+      "s2",
+      "ack",
+      "m1"
+    ],
+    [
+      "s2",
+      "retransmit_request,win_end,win_start",
+      "s2"
+    ]
+  ],
+  "kind": "future",
+  "alphabet_kind": "atomic",
+  "tick": "tick",
+  "invariant": "G (!retransmit_request | (F[0,2] ack))",
+  "legend": {
+    "s0": "pending: none",
+    "m1": "inside a step that started in s0; events so far: ack",
+    "m2": "inside a step that started in s0; events so far: retransmit_request",
+    "s1": "pending: F[0,1] ack",
+    "s2": "pending: ack"
+  }
+}

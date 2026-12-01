@@ -1,0 +1,44 @@
+// R1_1: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+// formula: (H !((ask & underdressed) & !distressed)) | (!(!not_open S (!not_open & ((ask & underdressed) & !distressed))))
+// the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+// propositions: ask, distressed, not_open, open, underdressed
+// letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+// the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+// states sN are between steps, states mN are inside a step (they remember the events of that step)
+// accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+// every state is listed with a shortest history that leads to it
+//   s0     accepting  after: start (empty history)
+//   m1                after: ask
+//   m2                after: distressed
+//   m3                after: underdressed
+//   m4                after: ask underdressed
+//   s1                after: ask underdressed tick
+digraph "R1_1" {
+  __start [shape=point];
+  s0 [shape=doublecircle];
+  m1 [shape=circle];
+  m2 [shape=circle];
+  m3 [shape=circle];
+  m4 [shape=circle];
+  s1 [shape=circle];
+  __start -> s0;
+  s0 -> m1 [label="ask"];
+  s0 -> m2 [label="distressed,not_open"];
+  s0 -> s0 [label="open,tick"];
+  s0 -> m3 [label="underdressed"];
+  m1 -> m1 [label="ask,open"];
+  m1 -> m2 [label="distressed,not_open"];
+  m1 -> m4 [label="underdressed"];
+  m1 -> s0 [label="tick"];
+  m2 -> m2 [label="ask,distressed,not_open,open,underdressed"];
+  m2 -> s0 [label="tick"];
+  m3 -> m4 [label="ask"];
+  m3 -> m2 [label="distressed,not_open"];
+  m3 -> m3 [label="open,underdressed"];
+  m3 -> s0 [label="tick"];
+  m4 -> m4 [label="ask,open,underdressed"];
+  m4 -> m2 [label="distressed,not_open"];
+  m4 -> s1 [label="tick"];
+  s1 -> s1 [label="ask,distressed,open,underdressed,tick"];
+  s1 -> m2 [label="not_open"];
+}

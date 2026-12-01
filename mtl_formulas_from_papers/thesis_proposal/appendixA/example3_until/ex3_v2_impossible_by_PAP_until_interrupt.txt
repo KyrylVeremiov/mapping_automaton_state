@@ -1,0 +1,1 @@
+G (topology_request -> F[0,2] (route_relay_buoy & (!fault_relay_buoy U[0,3] route_AUV)))

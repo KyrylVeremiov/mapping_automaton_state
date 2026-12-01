@@ -1,0 +1,1 @@
+G ((cycle_starting & F cycle_ending) -> ((s_request -> (!cycle_ending U[0,3] glucose_reply)) U cycle_ending))

@@ -1,0 +1,81 @@
+// R1_0: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+// formula: LAST R ((ask & !underdressed) -> ((F[0,5] open) | (F[0,4] LAST)))
+// a trace satisfies the formula if it holds at the first step (future-time formula)
+// propositions: ask, distressed, not_open, open, underdressed
+// letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+// the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+// states sN are between steps, states mN are inside a step (they remember the events of that step)
+// accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+// every state = the invariant (if any) and the pending obligations; a pending obligation is a condition on the next steps, LAST = the trace ends here
+// invariant (part of every state): LAST R (!ask | (F[0,4] LAST) | (F[0,5] open) | underdressed)
+//   s0     accepting  pending: none
+//   m1                inside a step that started in s0; events so far: ask
+//   m2                inside a step that started in s0; events so far: open
+//   s1     accepting  pending: (F[0,3] LAST) | (F[0,4] open) | LAST
+//   m3                inside a step that started in s1; events so far: ask
+//   s2     accepting  pending: (F[0,2] LAST) | (F[0,3] open) | LAST
+//   m4                inside a step that started in s2; events so far: ask
+//   s3     accepting  pending: (F[0,1] LAST) | (F[0,2] open) | LAST
+//   m5                inside a step that started in s3; events so far: ask
+//   s4     accepting  pending: (F[0,1] open) | LAST
+//   m6                inside a step that started in s4; events so far: ask
+//   s5     accepting  pending: LAST | open
+//   m7                inside a step that started in s5; events so far: ask
+digraph "R1_0" {
+  __start [shape=point];
+  s0 [shape=doublecircle];
+  m1 [shape=circle];
+  m2 [shape=circle];
+  s1 [shape=doublecircle];
+  m3 [shape=circle];
+  s2 [shape=doublecircle];
+  m4 [shape=circle];
+  s3 [shape=doublecircle];
+  m5 [shape=circle];
+  s4 [shape=doublecircle];
+  m6 [shape=circle];
+  s5 [shape=doublecircle];
+  m7 [shape=circle];
+  __start -> s0;
+  s0 -> m1 [label="ask"];
+  s0 -> s0 [label="distressed,not_open,tick"];
+  s0 -> m2 [label="open,underdressed"];
+  m1 -> m1 [label="ask,distressed,not_open"];
+  m1 -> m2 [label="open,underdressed"];
+  m1 -> s1 [label="tick"];
+  m2 -> m2 [label="ask,distressed,not_open,open,underdressed"];
+  m2 -> s0 [label="tick"];
+  s1 -> m3 [label="ask,underdressed"];
+  s1 -> s1 [label="distressed,not_open"];
+  s1 -> m2 [label="open"];
+  s1 -> s2 [label="tick"];
+  m3 -> m3 [label="ask,distressed,not_open,underdressed"];
+  m3 -> m2 [label="open"];
+  m3 -> s2 [label="tick"];
+  s2 -> m4 [label="ask,underdressed"];
+  s2 -> s2 [label="distressed,not_open"];
+  s2 -> m2 [label="open"];
+  s2 -> s3 [label="tick"];
+  m4 -> m4 [label="ask,distressed,not_open,underdressed"];
+  m4 -> m2 [label="open"];
+  m4 -> s3 [label="tick"];
+  s3 -> m5 [label="ask,underdressed"];
+  s3 -> s3 [label="distressed,not_open"];
+  s3 -> m2 [label="open"];
+  s3 -> s4 [label="tick"];
+  m5 -> m5 [label="ask,distressed,not_open,underdressed"];
+  m5 -> m2 [label="open"];
+  m5 -> s4 [label="tick"];
+  s4 -> m6 [label="ask,underdressed"];
+  s4 -> s4 [label="distressed,not_open"];
+  s4 -> m2 [label="open"];
+  s4 -> s5 [label="tick"];
+  m6 -> m6 [label="ask,distressed,not_open,underdressed"];
+  m6 -> m2 [label="open"];
+  m6 -> s5 [label="tick"];
+  s5 -> m7 [label="ask,underdressed"];
+  s5 -> s5 [label="distressed,not_open"];
+  s5 -> m2 [label="open"];
+  m7 -> m7 [label="ask,distressed,not_open,underdressed"];
+  m7 -> m2 [label="open"];
+}

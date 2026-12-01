@@ -1,0 +1,300 @@
+==============================================================================
+State mapping: old automaton A -> new automaton B
+  old: ex1_v0_original.json (17 states, start 's0')   new: ex1_v2_impossible_by_PAP_scope_globally.json (5 states, start 's0')
+  alphabet: ack retransmit_request tick win_end win_start   |   current state of A: s0
+  note: accepting/final states declared in the files are ignored: every state is admissible (M_A = Q_A, M_B = Q_B)
+------------------------------------------------------------------------------
+[strong_every/strict] current state of A: 's0'
+  definition: strong - ALL words w with delta_A*(a0, w) = q count as histories (cycles allowed)
+  mode      : every - all the considered histories must lead B to one and the same state;
+              a history on which B gets stuck breaks it (STUCK)
+  policy    : strict  - a letter without a transition => the automaton is STUCK (in A: such a word is no history)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Searched the product A x B from (s0, s0): 51 reachable pairs (state of A, state of B).
+  Pairs whose A-component is 's0' (X = B stuck), i.e. all possible endings of a history:
+    (s0, s0)
+    (s0, s1)
+    (s0, s2)
+    (s0, X)
+  (the set of histories may be infinite; the product covers all of them)
+
+Step 3. Where do the histories end in B?
+  -> B ends in STUCK; shortest such history: "retransmit_request tick tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2 -tick-> X
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+  -> B ends in s1; shortest such history: "retransmit_request tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1
+  -> B ends in s2; shortest such history: "retransmit_request tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2
+
+Verdict: STUCK.  B gets stuck on a history of the state.
+  B has no transition on 'tick' in state 's2' (letter #4 of the history).
+  Witness history: "retransmit_request tick tick tick".  (Use the lenient policy to skip such letters instead.)
+------------------------------------------------------------------------------
+[simple_every/strict] current state of A: 's0'
+  definition: simple - only the SIMPLE histories count (the run of A visits no state twice)
+  mode      : every - all the considered histories must lead B to one and the same state;
+              a history on which B gets stuck breaks it (STUCK)
+  policy    : strict  - a letter without a transition => the automaton is STUCK (in A: such a word is no history)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Enumerated all simple histories (runs of A without a repeated state): 1 found.
+      "" (empty word)          -> B: s0
+  Histories that repeat a state of A lead B also to (ignored by simple):
+      s1: e.g. "retransmit_request tick"
+      s2: e.g. "retransmit_request tick tick"
+      X (stuck): e.g. "retransmit_request tick tick tick"
+
+Step 3. Where do the histories end in B?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+
+Verdict: UNIQUE.  State 's0' of A corresponds to state 's0' of B.
+  Every simple history ends in 's0'.
+  Witness: "" (empty word).
+------------------------------------------------------------------------------
+[strong_existence/strict] current state of A: 's0'
+  definition: strong - ALL words w with delta_A*(a0, w) = q count as histories (cycles allowed)
+  mode      : existence - the candidates are the states of B that SOME history leads to; a history on
+              which B gets stuck leads nowhere and is ignored (no candidate at all = STUCK)
+  policy    : strict  - a letter without a transition => the automaton is STUCK (in A: such a word is no history)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Searched the product A x B from (s0, s0): 51 reachable pairs (state of A, state of B).
+  Pairs whose A-component is 's0' (X = B stuck), i.e. all possible endings of a history:
+    (s0, s0)
+    (s0, s1)
+    (s0, s2)
+    (s0, X)
+  (the set of histories may be infinite; the product covers all of them)
+
+Step 3. Which states of B can a history lead to?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+  -> B ends in s1; shortest such history: "retransmit_request tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1
+  -> B ends in s2; shortest such history: "retransmit_request tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2
+  Histories on which B gets stuck lead nowhere, so they give no candidate (ignored):
+  -> B ends in STUCK; shortest such history: "retransmit_request tick tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2 -tick-> X
+
+Verdict: AMBIGUOUS.  Candidates: s0, s1, s2.
+  Different histories of the same state of A lead B to different states,
+  so no single state of B corresponds to it. Witnesses:
+    s0: "" (empty word)
+    s1: "retransmit_request tick"
+    s2: "retransmit_request tick tick"
+------------------------------------------------------------------------------
+[simple_existence/strict] current state of A: 's0'
+  definition: simple - only the SIMPLE histories count (the run of A visits no state twice)
+  mode      : existence - the candidates are the states of B that SOME history leads to; a history on
+              which B gets stuck leads nowhere and is ignored (no candidate at all = STUCK)
+  policy    : strict  - a letter without a transition => the automaton is STUCK (in A: such a word is no history)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Enumerated all simple histories (runs of A without a repeated state): 1 found.
+      "" (empty word)          -> B: s0
+  Histories that repeat a state of A lead B also to (ignored by simple):
+      s1: e.g. "retransmit_request tick"
+      s2: e.g. "retransmit_request tick tick"
+      X (stuck): e.g. "retransmit_request tick tick tick"
+
+Step 3. Which states of B can a history lead to?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+
+Verdict: UNIQUE.  State 's0' of A corresponds to state 's0' of B.
+  's0' is the only state of B that a simple history of 's0' can lead to.
+  Witness: "" (empty word).
+------------------------------------------------------------------------------
+[strong_every/lenient] current state of A: 's0'
+  definition: strong - ALL words w with delta_A*(a0, w) = q count as histories (cycles allowed)
+  mode      : every - all the considered histories must lead B to one and the same state;
+              a history on which B gets stuck breaks it (STUCK)
+  policy    : lenient - a letter without a transition is skipped (the state stays)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Searched the product A x B from (s0, s0): 42 reachable pairs (state of A, state of B).
+  Pairs whose A-component is 's0' (X = B stuck), i.e. all possible endings of a history:
+    (s0, s0)
+    (s0, s1)
+    (s0, s2)
+  (the set of histories may be infinite; the product covers all of them)
+
+Step 3. Where do the histories end in B?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+  -> B ends in s1; shortest such history: "retransmit_request tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1
+  -> B ends in s2; shortest such history: "retransmit_request tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2
+
+Verdict: AMBIGUOUS.  Candidates: s0, s1, s2.
+  Different histories of the same state of A lead B to different states,
+  so no single state of B corresponds to it. Witnesses:
+    s0: "" (empty word)
+    s1: "retransmit_request tick"
+    s2: "retransmit_request tick tick"
+------------------------------------------------------------------------------
+[simple_every/lenient] current state of A: 's0'
+  definition: simple - only the SIMPLE histories count (the run of A visits no state twice)
+  mode      : every - all the considered histories must lead B to one and the same state;
+              a history on which B gets stuck breaks it (STUCK)
+  policy    : lenient - a letter without a transition is skipped (the state stays)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Enumerated all simple histories (runs of A without a repeated state): 1 found.
+      "" (empty word)          -> B: s0
+  Histories that repeat a state of A lead B also to (ignored by simple):
+      s1: e.g. "retransmit_request tick"
+      s2: e.g. "retransmit_request tick tick"
+
+Step 3. Where do the histories end in B?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+
+Verdict: UNIQUE.  State 's0' of A corresponds to state 's0' of B.
+  Every simple history ends in 's0'.
+  Witness: "" (empty word).
+------------------------------------------------------------------------------
+[strong_existence/lenient] current state of A: 's0'
+  definition: strong - ALL words w with delta_A*(a0, w) = q count as histories (cycles allowed)
+  mode      : existence - the candidates are the states of B that SOME history leads to; a history on
+              which B gets stuck leads nowhere and is ignored (no candidate at all = STUCK)
+  policy    : lenient - a letter without a transition is skipped (the state stays)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Searched the product A x B from (s0, s0): 42 reachable pairs (state of A, state of B).
+  Pairs whose A-component is 's0' (X = B stuck), i.e. all possible endings of a history:
+    (s0, s0)
+    (s0, s1)
+    (s0, s2)
+  (the set of histories may be infinite; the product covers all of them)
+
+Step 3. Which states of B can a history lead to?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+  -> B ends in s1; shortest such history: "retransmit_request tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1
+  -> B ends in s2; shortest such history: "retransmit_request tick tick"
+      A: s0 -retransmit_request-> m2 -tick-> s0 -tick-> s0
+      B: s0 -retransmit_request-> m2 -tick-> s1 -tick-> s2
+
+Verdict: AMBIGUOUS.  Candidates: s0, s1, s2.
+  Different histories of the same state of A lead B to different states,
+  so no single state of B corresponds to it. Witnesses:
+    s0: "" (empty word)
+    s1: "retransmit_request tick"
+    s2: "retransmit_request tick tick"
+------------------------------------------------------------------------------
+[simple_existence/lenient] current state of A: 's0'
+  definition: simple - only the SIMPLE histories count (the run of A visits no state twice)
+  mode      : existence - the candidates are the states of B that SOME history leads to; a history on
+              which B gets stuck leads nowhere and is ignored (no candidate at all = STUCK)
+  policy    : lenient - a letter without a transition is skipped (the state stays)
+
+Step 1. Is the state reachable in A?
+  Yes. Shortest word: "" (empty word)
+    A: s0
+
+Step 2. Collect the histories of the state
+  Enumerated all simple histories (runs of A without a repeated state): 1 found.
+      "" (empty word)          -> B: s0
+  Histories that repeat a state of A lead B also to (ignored by simple):
+      s1: e.g. "retransmit_request tick"
+      s2: e.g. "retransmit_request tick tick"
+
+Step 3. Which states of B can a history lead to?
+  -> B ends in s0; shortest such history: "" (empty word)
+      A: s0
+      B: s0
+
+Verdict: UNIQUE.  State 's0' of A corresponds to state 's0' of B.
+  's0' is the only state of B that a simple history of 's0' can lead to.
+  Witness: "" (empty word).
+------------------------------------------------------------------------------
+[cascade/strict] strong_every STUCK -> simple_every UNIQUE s0
+    => UNIQUE s0, decided by simple_every
+    strong_every -> simple_every: simple_every ignores the histories that repeat a state of A: s1 via "retransmit_request tick"; s2 via "retransmit_request tick tick"; STUCK via "retransmit_request tick tick tick"
+    Euler diagram of the formal text, region 3: simple_every and simple_existence give UNIQUE, strong_existence is AMBIGUOUS
+[cascade/lenient] strong_every AMBIGUOUS {s0, s1, s2} -> simple_every UNIQUE s0
+    => UNIQUE s0, decided by simple_every
+    strong_every -> simple_every: simple_every ignores the histories that repeat a state of A: s1 via "retransmit_request tick"; s2 via "retransmit_request tick tick"
+    Euler diagram of the formal text, region 3: simple_every and simple_existence give UNIQUE, strong_existence is AMBIGUOUS
+
+Summary for state 's0' of A  (witness words are shortest histories)
+  policy strict
+    criterion        | result                 | witness words
+    ----------------------------------------------------------
+    strong_every     | STUCK                  | "retransmit_request tick tick tick": B has no transition on 'tick' in state 's2' (letter #4 of the history); other histories: s0: "" (empty word); s1: "retransmit_request tick"; s2: "retransmit_request tick tick"
+    simple_every     | UNIQUE s0              | "" (empty word)
+    strong_existence | AMBIGUOUS {s0, s1, s2} | s0: "" (empty word); s1: "retransmit_request tick"; s2: "retransmit_request tick tick"
+    simple_existence | UNIQUE s0              | "" (empty word)
+    cascade          | UNIQUE s0              | decided by simple_every
+  policy lenient
+    criterion        | result                 | witness words
+    ----------------------------------------------------------
+    strong_every     | AMBIGUOUS {s0, s1, s2} | s0: "" (empty word); s1: "retransmit_request tick"; s2: "retransmit_request tick tick"
+    simple_every     | UNIQUE s0              | "" (empty word)
+    strong_existence | AMBIGUOUS {s0, s1, s2} | s0: "" (empty word); s1: "retransmit_request tick"; s2: "retransmit_request tick tick"
+    simple_existence | UNIQUE s0              | "" (empty word)
+    cascade          | UNIQUE s0              | decided by simple_every
+
+pictures:
+    strong_every/strict: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__strong_every_strict.png
+    simple_every/strict: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__simple_every_strict.png
+    strong_existence/strict: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__strong_existence_strict.png
+    simple_existence/strict: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__simple_existence_strict.png
+    strong_every/lenient: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__strong_every_lenient.png
+    simple_every/lenient: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__simple_every_lenient.png
+    strong_existence/lenient: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__strong_existence_lenient.png
+    simple_existence/lenient: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__simple_existence_lenient.png
+    all modes on one picture: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__all.png
+    table of pictures: C:\Users\verem\Downloads\pr1\mapping_automaton_state\images\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally\ex1_v0_original_to_ex1_v2_impossible_by_PAP_scope_globally_s0__grid.png

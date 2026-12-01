@@ -1,0 +1,1 @@
+G ((cycle_starting & F cycle_ending) -> ((request -> (!cycle_ending U[0,3] (thermometer_reply & !cycle_ending & F[0,3] pulse_reply & !cycle_ending & F[0,3] glucose_reply))) U cycle_ending))

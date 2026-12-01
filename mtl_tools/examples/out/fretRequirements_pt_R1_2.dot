@@ -1,0 +1,99 @@
+// R1_2: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+// formula: H ((O[3,3] (((ask & underdressed) & distressed) & !open)) -> (O[0,2] (FIRST | open)))
+// the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+// propositions: ask, distressed, not_open, open, underdressed
+// letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+// the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+// states sN are between steps, states mN are inside a step (they remember the events of that step)
+// accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+// every state is listed with a shortest history that leads to it
+//   s0     accepting  after: start (empty history)
+//   m1                after: ask
+//   m2                after: distressed
+//   m3                after: open
+//   m4                after: underdressed
+//   m5                after: ask distressed
+//   m6                after: ask underdressed
+//   m7                after: distressed underdressed
+//   m8                after: ask distressed underdressed
+//   s1     accepting  after: ask distressed underdressed tick
+//   m9                after: ask distressed underdressed tick ask
+//   s2     accepting  after: ask distressed underdressed tick tick
+//   m10               after: ask distressed underdressed tick tick ask
+//   s3     accepting  after: ask distressed underdressed tick tick tick
+//   m11               after: ask distressed underdressed tick tick tick ask
+digraph "R1_2" {
+  __start [shape=point];
+  s0 [shape=doublecircle];
+  m1 [shape=circle];
+  m2 [shape=circle];
+  m3 [shape=circle];
+  m4 [shape=circle];
+  m5 [shape=circle];
+  m6 [shape=circle];
+  m7 [shape=circle];
+  m8 [shape=circle];
+  s1 [shape=doublecircle];
+  m9 [shape=circle];
+  s2 [shape=doublecircle];
+  m10 [shape=circle];
+  s3 [shape=doublecircle];
+  m11 [shape=circle];
+  __start -> s0;
+  s0 -> m1 [label="ask"];
+  s0 -> m2 [label="distressed"];
+  s0 -> s0 [label="not_open,tick"];
+  s0 -> m3 [label="open"];
+  s0 -> m4 [label="underdressed"];
+  m1 -> m1 [label="ask,not_open"];
+  m1 -> m5 [label="distressed"];
+  m1 -> m3 [label="open"];
+  m1 -> m6 [label="underdressed"];
+  m1 -> s0 [label="tick"];
+  m2 -> m5 [label="ask"];
+  m2 -> m2 [label="distressed,not_open"];
+  m2 -> m3 [label="open"];
+  m2 -> m7 [label="underdressed"];
+  m2 -> s0 [label="tick"];
+  m3 -> m3 [label="ask,distressed,not_open,open,underdressed"];
+  m3 -> s0 [label="tick"];
+  m4 -> m6 [label="ask"];
+  m4 -> m7 [label="distressed"];
+  m4 -> m4 [label="not_open,underdressed"];
+  m4 -> m3 [label="open"];
+  m4 -> s0 [label="tick"];
+  m5 -> m5 [label="ask,distressed,not_open"];
+  m5 -> m3 [label="open"];
+  m5 -> m8 [label="underdressed"];
+  m5 -> s0 [label="tick"];
+  m6 -> m6 [label="ask,not_open,underdressed"];
+  m6 -> m8 [label="distressed"];
+  m6 -> m3 [label="open"];
+  m6 -> s0 [label="tick"];
+  m7 -> m8 [label="ask"];
+  m7 -> m7 [label="distressed,not_open,underdressed"];
+  m7 -> m3 [label="open"];
+  m7 -> s0 [label="tick"];
+  m8 -> m8 [label="ask,distressed,not_open,underdressed"];
+  m8 -> m3 [label="open"];
+  m8 -> s1 [label="tick"];
+  s1 -> m9 [label="ask,distressed,underdressed"];
+  s1 -> s1 [label="not_open"];
+  s1 -> m3 [label="open"];
+  s1 -> s2 [label="tick"];
+  m9 -> m9 [label="ask,distressed,not_open,underdressed"];
+  m9 -> m3 [label="open"];
+  m9 -> s2 [label="tick"];
+  s2 -> m10 [label="ask,distressed,underdressed"];
+  s2 -> s2 [label="not_open"];
+  s2 -> m3 [label="open"];
+  s2 -> s3 [label="tick"];
+  m10 -> m10 [label="ask,distressed,not_open,underdressed"];
+  m10 -> m3 [label="open"];
+  m10 -> s3 [label="tick"];
+  s3 -> m11 [label="ask,distressed,underdressed"];
+  s3 -> s3 [label="not_open"];
+  s3 -> m3 [label="open"];
+  m11 -> m11 [label="ask,distressed,not_open,underdressed"];
+  m11 -> m3 [label="open"];
+}

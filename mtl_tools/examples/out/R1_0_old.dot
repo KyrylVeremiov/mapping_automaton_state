@@ -1,0 +1,75 @@
+// R1_0: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+// formula: H ((O[5,5] ((ask & !underdressed) & !open)) -> (O[0,4] (FIRST | open)))
+// the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+// propositions: ask, open, underdressed
+// letters (4): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+// the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+// states sN are between steps, states mN are inside a step (they remember the events of that step)
+// accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+// every state is listed with a shortest history that leads to it
+//   s0     accepting  after: start (empty history)
+//   m1                after: ask
+//   m2                after: open
+//   s1     accepting  after: ask tick
+//   m3                after: ask tick ask
+//   s2     accepting  after: ask tick tick
+//   m4                after: ask tick tick ask
+//   s3     accepting  after: ask tick tick tick
+//   m5                after: ask tick tick tick ask
+//   s4     accepting  after: ask tick tick tick tick
+//   m6                after: ask tick tick tick tick ask
+//   s5     accepting  after: ask tick tick tick tick tick
+//   m7                after: ask tick tick tick tick tick ask
+digraph "R1_0" {
+  __start [shape=point];
+  s0 [shape=doublecircle];
+  m1 [shape=circle];
+  m2 [shape=circle];
+  s1 [shape=doublecircle];
+  m3 [shape=circle];
+  s2 [shape=doublecircle];
+  m4 [shape=circle];
+  s3 [shape=doublecircle];
+  m5 [shape=circle];
+  s4 [shape=doublecircle];
+  m6 [shape=circle];
+  s5 [shape=doublecircle];
+  m7 [shape=circle];
+  __start -> s0;
+  s0 -> m1 [label="ask"];
+  s0 -> m2 [label="open,underdressed"];
+  s0 -> s0 [label="tick"];
+  m1 -> m1 [label="ask"];
+  m1 -> m2 [label="open,underdressed"];
+  m1 -> s1 [label="tick"];
+  m2 -> m2 [label="ask,open,underdressed"];
+  m2 -> s0 [label="tick"];
+  s1 -> m3 [label="ask,underdressed"];
+  s1 -> m2 [label="open"];
+  s1 -> s2 [label="tick"];
+  m3 -> m3 [label="ask,underdressed"];
+  m3 -> m2 [label="open"];
+  m3 -> s2 [label="tick"];
+  s2 -> m4 [label="ask,underdressed"];
+  s2 -> m2 [label="open"];
+  s2 -> s3 [label="tick"];
+  m4 -> m4 [label="ask,underdressed"];
+  m4 -> m2 [label="open"];
+  m4 -> s3 [label="tick"];
+  s3 -> m5 [label="ask,underdressed"];
+  s3 -> m2 [label="open"];
+  s3 -> s4 [label="tick"];
+  m5 -> m5 [label="ask,underdressed"];
+  m5 -> m2 [label="open"];
+  m5 -> s4 [label="tick"];
+  s4 -> m6 [label="ask,underdressed"];
+  s4 -> m2 [label="open"];
+  s4 -> s5 [label="tick"];
+  m6 -> m6 [label="ask,underdressed"];
+  m6 -> m2 [label="open"];
+  m6 -> s5 [label="tick"];
+  s5 -> m7 [label="ask,underdressed"];
+  s5 -> m2 [label="open"];
+  m7 -> m7 [label="ask,underdressed"];
+  m7 -> m2 [label="open"];
+}

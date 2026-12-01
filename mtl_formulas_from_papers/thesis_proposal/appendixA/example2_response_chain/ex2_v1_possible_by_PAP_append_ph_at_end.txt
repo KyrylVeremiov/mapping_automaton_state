@@ -1,0 +1,1 @@
+G (request -> F[0,3] (temp_reply & F[0,4] (oxygen_reply & F[0,5] ph_reply)))

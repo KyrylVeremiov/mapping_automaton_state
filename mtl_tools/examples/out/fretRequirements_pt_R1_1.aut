@@ -1,0 +1,39 @@
+# R1_1: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+# formula: (H !((ask & underdressed) & !distressed)) | (!(!not_open S (!not_open & ((ask & underdressed) & !distressed))))
+# the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+# propositions: ask, distressed, not_open, open, underdressed
+# letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+# the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+# states sN are between steps, states mN are inside a step (they remember the events of that step)
+# accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+# every state is listed with a shortest history that leads to it
+#   s0     accepting  after: start (empty history)
+#   m1                after: ask
+#   m2                after: distressed
+#   m3                after: underdressed
+#   m4                after: ask underdressed
+#   s1                after: ask underdressed tick
+name: R1_1
+alphabet: ask distressed not_open open underdressed tick
+start: s0
+states: s0 m1 m2 m3 m4 s1
+accept: s0
+s0 -ask-> m1
+s0 -distressed,not_open-> m2
+s0 -open,tick-> s0
+s0 -underdressed-> m3
+m1 -ask,open-> m1
+m1 -distressed,not_open-> m2
+m1 -underdressed-> m4
+m1 -tick-> s0
+m2 -ask,distressed,not_open,open,underdressed-> m2
+m2 -tick-> s0
+m3 -ask-> m4
+m3 -distressed,not_open-> m2
+m3 -open,underdressed-> m3
+m3 -tick-> s0
+m4 -ask,open,underdressed-> m4
+m4 -distressed,not_open-> m2
+m4 -tick-> s1
+s1 -ask,distressed,open,underdressed,tick-> s1
+s1 -not_open-> m2

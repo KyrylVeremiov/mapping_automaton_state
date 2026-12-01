@@ -1,0 +1,85 @@
+# R1_2: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+# formula: H ((O[3,3] (((ask & underdressed) & distressed) & !open)) -> (O[0,2] (FIRST | open)))
+# the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+# propositions: ask, distressed, not_open, open, underdressed
+# letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+# the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+# states sN are between steps, states mN are inside a step (they remember the events of that step)
+# accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+# every state is listed with a shortest history that leads to it
+#   s0     accepting  after: start (empty history)
+#   m1                after: ask
+#   m2                after: distressed
+#   m3                after: open
+#   m4                after: underdressed
+#   m5                after: ask distressed
+#   m6                after: ask underdressed
+#   m7                after: distressed underdressed
+#   m8                after: ask distressed underdressed
+#   s1     accepting  after: ask distressed underdressed tick
+#   m9                after: ask distressed underdressed tick ask
+#   s2     accepting  after: ask distressed underdressed tick tick
+#   m10               after: ask distressed underdressed tick tick ask
+#   s3     accepting  after: ask distressed underdressed tick tick tick
+#   m11               after: ask distressed underdressed tick tick tick ask
+name: R1_2
+alphabet: ask distressed not_open open underdressed tick
+start: s0
+states: s0 m1 m2 m3 m4 m5 m6 m7 m8 s1 m9 s2 m10 s3 m11
+accept: s0 s1 s2 s3
+s0 -ask-> m1
+s0 -distressed-> m2
+s0 -not_open,tick-> s0
+s0 -open-> m3
+s0 -underdressed-> m4
+m1 -ask,not_open-> m1
+m1 -distressed-> m5
+m1 -open-> m3
+m1 -underdressed-> m6
+m1 -tick-> s0
+m2 -ask-> m5
+m2 -distressed,not_open-> m2
+m2 -open-> m3
+m2 -underdressed-> m7
+m2 -tick-> s0
+m3 -ask,distressed,not_open,open,underdressed-> m3
+m3 -tick-> s0
+m4 -ask-> m6
+m4 -distressed-> m7
+m4 -not_open,underdressed-> m4
+m4 -open-> m3
+m4 -tick-> s0
+m5 -ask,distressed,not_open-> m5
+m5 -open-> m3
+m5 -underdressed-> m8
+m5 -tick-> s0
+m6 -ask,not_open,underdressed-> m6
+m6 -distressed-> m8
+m6 -open-> m3
+m6 -tick-> s0
+m7 -ask-> m8
+m7 -distressed,not_open,underdressed-> m7
+m7 -open-> m3
+m7 -tick-> s0
+m8 -ask,distressed,not_open,underdressed-> m8
+m8 -open-> m3
+m8 -tick-> s1
+s1 -ask,distressed,underdressed-> m9
+s1 -not_open-> s1
+s1 -open-> m3
+s1 -tick-> s2
+m9 -ask,distressed,not_open,underdressed-> m9
+m9 -open-> m3
+m9 -tick-> s2
+s2 -ask,distressed,underdressed-> m10
+s2 -not_open-> s2
+s2 -open-> m3
+s2 -tick-> s3
+m10 -ask,distressed,not_open,underdressed-> m10
+m10 -open-> m3
+m10 -tick-> s3
+s3 -ask,distressed,underdressed-> m11
+s3 -not_open-> s3
+s3 -open-> m3
+m11 -ask,distressed,not_open,underdressed-> m11
+m11 -open-> m3

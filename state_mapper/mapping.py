@@ -63,7 +63,8 @@ UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE = "UNIQUE", "AMBIGUOUS", "STUCK", "UNREACH
 VERDICTS = (UNIQUE, AMBIGUOUS, STUCK, UNREACHABLE)
 
 BOT = None                      # the state "B is stuck" (delta_B* undefined) = the sink of B^bot
-DEFAULT_MAX_SIMPLE_NODES = 2_000_000    # default limit: search nodes of one enumeration of simple histories
+# DEFAULT_MAX_SIMPLE_NODES = 2_000_000    # default limit: search nodes of one enumeration of simple histories
+DEFAULT_MAX_SIMPLE_NODES = 5_000_000    # default limit: search nodes of one enumeration of simple histories
 MAX_SIMPLE_NODES = DEFAULT_MAX_SIMPLE_NODES     # (old name)
 KEEP_HISTORIES = 1000           # simple histories kept in a Result for the report (all of them are counted)
 

@@ -1,0 +1,452 @@
+// R1: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+// formula: (LAST R ((ask & !underdressed) -> ((F[0,5] open) | (F[0,4] LAST)))) & (LAST R (((ask & underdressed) & !distressed) -> (!LAST U not_open))) & (LAST R (((ask & underdressed) & distressed) -> ((F[0,3] open) | (F[0,2] LAST))))
+// a trace satisfies the formula if it holds at the first step (future-time formula)
+// propositions: ask, distressed, not_open, open, underdressed
+// letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+// the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+// states sN are between steps, states mN are inside a step (they remember the events of that step)
+// accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+// every state = the invariant (if any) and the pending obligations; a pending obligation is a condition on the next steps, LAST = the trace ends here
+// invariant (part of every state): (LAST R (!ask | !distressed | !underdressed | (F[0,2] LAST) | (F[0,3] open))) & (LAST R (!ask | (F[0,4] LAST) | (F[0,5] open) | underdressed)) & (LAST R ((!LAST U not_open) | !ask | !underdressed | distressed))
+//   s0     accepting  pending: none
+//   m1                inside a step that started in s0; events so far: ask
+//   m2                inside a step that started in s0; events so far: distressed
+//   m3                inside a step that started in s0; events so far: not_open
+//   m4                inside a step that started in s0; events so far: open
+//   m5                inside a step that started in s0; events so far: underdressed
+//   m6                inside a step that started in s0; events so far: ask, distressed
+//   m7                inside a step that started in s0; events so far: ask, not_open
+//   m8                inside a step that started in s0; events so far: ask, open
+//   m9                inside a step that started in s0; events so far: ask, underdressed
+//   s1     accepting  pending: (F[0,3] LAST) | (F[0,4] open) | LAST
+//   m10               inside a step that started in s0; events so far: distressed, open
+//   m11               inside a step that started in s0; events so far: distressed, underdressed
+//   m12               inside a step that started in s0; events so far: not_open, underdressed
+//   m13               inside a step that started in s0; events so far: open, underdressed
+//   m14               inside a step that started in s4; events so far: distressed
+//   m15               inside a step that started in s0; events so far: ask, not_open, underdressed
+//   m16               inside a step that started in s0; events so far: ask, open, underdressed
+//   s2                pending: !LAST U not_open
+//   m17               inside a step that started in s1; events so far: ask
+//   m18               inside a step that started in s1; events so far: distressed
+//   m19               inside a step that started in s1; events so far: not_open
+//   m20               inside a step that started in s1; events so far: underdressed
+//   s4     accepting  pending: (F[0,2] LAST) | (F[0,3] open) | LAST
+//   s3     accepting  pending: (F[0,1] LAST) | (F[0,2] open) | LAST
+//   m21               inside a step that started in s2; events so far: ask
+//   m22               inside a step that started in s2; events so far: distressed
+//   m23               inside a step that started in s11; events so far: open
+//   m24               inside a step that started in s2; events so far: underdressed
+//   m25               inside a step that started in s1; events so far: ask, distressed
+//   m26               inside a step that started in s1; events so far: ask, not_open
+//   m27               inside a step that started in s1; events so far: ask, underdressed
+//   m28               inside a step that started in s1; events so far: distressed, underdressed
+//   m29               inside a step that started in s1; events so far: not_open, underdressed
+//   m30               inside a step that started in s4; events so far: ask
+//   m31               inside a step that started in s4; events so far: underdressed
+//   m32               inside a step that started in s3; events so far: ask
+//   m33               inside a step that started in s3; events so far: distressed
+//   m34               inside a step that started in s3; events so far: underdressed
+//   s8     accepting  pending: (F[0,1] open) | LAST
+//   m35               inside a step that started in s2; events so far: ask, distressed
+//   m36               inside a step that started in s2; events so far: ask, underdressed
+//   s6                pending: ((!LAST U not_open) & (F[0,3] LAST)) | ((!LAST U not_open) & (F[0,4] open))
+//   m37               inside a step that started in s2; events so far: distressed, underdressed
+//   m38               inside a step that started in s1; events so far: ask, not_open, underdressed
+//   s5                pending: ((!LAST U not_open) & (F[0,2] LAST)) | ((!LAST U not_open) & (F[0,3] open))
+//   m39               inside a step that started in s4; events so far: ask, underdressed
+//   m40               inside a step that started in s3; events so far: ask, underdressed
+//   m41               inside a step that started in s8; events so far: ask
+//   m42               inside a step that started in s8; events so far: distressed
+//   m43               inside a step that started in s8; events so far: underdressed
+//   s10    accepting  pending: LAST | open
+//   m44               inside a step that started in s6; events so far: ask
+//   m45               inside a step that started in s6; events so far: distressed
+//   m46               inside a step that started in s6; events so far: underdressed
+//   s7                pending: ((!LAST U not_open) & (F[0,1] LAST)) | ((!LAST U not_open) & (F[0,2] open))
+//   s9                pending: ((!LAST U not_open) & (F[0,1] open)) | ((!LAST U not_open) & LAST)
+//   m47               inside a step that started in s8; events so far: ask, underdressed
+//   m48               inside a step that started in s10; events so far: ask
+//   m49               inside a step that started in s10; events so far: distressed
+//   m50               inside a step that started in s10; events so far: underdressed
+//   m51               inside a step that started in s6; events so far: ask, distressed
+//   m52               inside a step that started in s6; events so far: ask, underdressed
+//   m53               inside a step that started in s6; events so far: distressed, underdressed
+//   s11               pending: (!LAST U not_open) & open
+//   m54               inside a step that started in s10; events so far: ask, underdressed
+digraph "R1" {
+  __start [shape=point];
+  s0 [shape=doublecircle];
+  m1 [shape=circle];
+  m2 [shape=circle];
+  m3 [shape=circle];
+  m4 [shape=circle];
+  m5 [shape=circle];
+  m6 [shape=circle];
+  m7 [shape=circle];
+  m8 [shape=circle];
+  m9 [shape=circle];
+  s1 [shape=doublecircle];
+  m10 [shape=circle];
+  m11 [shape=circle];
+  m12 [shape=circle];
+  m13 [shape=circle];
+  m14 [shape=circle];
+  m15 [shape=circle];
+  m16 [shape=circle];
+  s2 [shape=circle];
+  m17 [shape=circle];
+  m18 [shape=circle];
+  m19 [shape=circle];
+  m20 [shape=circle];
+  s4 [shape=doublecircle];
+  s3 [shape=doublecircle];
+  m21 [shape=circle];
+  m22 [shape=circle];
+  m23 [shape=circle];
+  m24 [shape=circle];
+  m25 [shape=circle];
+  m26 [shape=circle];
+  m27 [shape=circle];
+  m28 [shape=circle];
+  m29 [shape=circle];
+  m30 [shape=circle];
+  m31 [shape=circle];
+  m32 [shape=circle];
+  m33 [shape=circle];
+  m34 [shape=circle];
+  s8 [shape=doublecircle];
+  m35 [shape=circle];
+  m36 [shape=circle];
+  s6 [shape=circle];
+  m37 [shape=circle];
+  m38 [shape=circle];
+  s5 [shape=circle];
+  m39 [shape=circle];
+  m40 [shape=circle];
+  m41 [shape=circle];
+  m42 [shape=circle];
+  m43 [shape=circle];
+  s10 [shape=doublecircle];
+  m44 [shape=circle];
+  m45 [shape=circle];
+  m46 [shape=circle];
+  s7 [shape=circle];
+  s9 [shape=circle];
+  m47 [shape=circle];
+  m48 [shape=circle];
+  m49 [shape=circle];
+  m50 [shape=circle];
+  m51 [shape=circle];
+  m52 [shape=circle];
+  m53 [shape=circle];
+  s11 [shape=circle];
+  m54 [shape=circle];
+  __start -> s0;
+  s0 -> m1 [label="ask"];
+  s0 -> m2 [label="distressed"];
+  s0 -> m3 [label="not_open"];
+  s0 -> m4 [label="open"];
+  s0 -> m5 [label="underdressed"];
+  s0 -> s0 [label="tick"];
+  m1 -> m1 [label="ask"];
+  m1 -> m6 [label="distressed"];
+  m1 -> m7 [label="not_open"];
+  m1 -> m8 [label="open"];
+  m1 -> m9 [label="underdressed"];
+  m1 -> s1 [label="tick"];
+  m2 -> m6 [label="ask"];
+  m2 -> m2 [label="distressed,not_open"];
+  m2 -> m10 [label="open"];
+  m2 -> m11 [label="underdressed"];
+  m2 -> s0 [label="tick"];
+  m3 -> m7 [label="ask"];
+  m3 -> m2 [label="distressed"];
+  m3 -> m3 [label="not_open"];
+  m3 -> m10 [label="open"];
+  m3 -> m12 [label="underdressed"];
+  m3 -> s0 [label="tick"];
+  m4 -> m8 [label="ask"];
+  m4 -> m10 [label="distressed,not_open"];
+  m4 -> m4 [label="open"];
+  m4 -> m13 [label="underdressed"];
+  m4 -> s0 [label="tick"];
+  m5 -> m9 [label="ask"];
+  m5 -> m11 [label="distressed"];
+  m5 -> m12 [label="not_open"];
+  m5 -> m13 [label="open"];
+  m5 -> m5 [label="underdressed"];
+  m5 -> s0 [label="tick"];
+  m6 -> m6 [label="ask,distressed,not_open"];
+  m6 -> m10 [label="open"];
+  m6 -> m14 [label="underdressed"];
+  m6 -> s1 [label="tick"];
+  m7 -> m7 [label="ask,not_open"];
+  m7 -> m6 [label="distressed"];
+  m7 -> m10 [label="open"];
+  m7 -> m15 [label="underdressed"];
+  m7 -> s1 [label="tick"];
+  m8 -> m8 [label="ask,open"];
+  m8 -> m10 [label="distressed,not_open"];
+  m8 -> m16 [label="underdressed"];
+  m8 -> s0 [label="tick"];
+  m9 -> m9 [label="ask,underdressed"];
+  m9 -> m14 [label="distressed"];
+  m9 -> m15 [label="not_open"];
+  m9 -> m16 [label="open"];
+  m9 -> s2 [label="tick"];
+  s1 -> m17 [label="ask"];
+  s1 -> m18 [label="distressed"];
+  s1 -> m19 [label="not_open"];
+  s1 -> m4 [label="open"];
+  s1 -> m20 [label="underdressed"];
+  s1 -> s4 [label="tick"];
+  m10 -> m10 [label="ask,distressed,not_open,open,underdressed"];
+  m10 -> s0 [label="tick"];
+  m11 -> m14 [label="ask"];
+  m11 -> m11 [label="distressed,not_open,underdressed"];
+  m11 -> m10 [label="open"];
+  m11 -> s0 [label="tick"];
+  m12 -> m15 [label="ask"];
+  m12 -> m11 [label="distressed"];
+  m12 -> m12 [label="not_open,underdressed"];
+  m12 -> m10 [label="open"];
+  m12 -> s0 [label="tick"];
+  m13 -> m16 [label="ask"];
+  m13 -> m10 [label="distressed,not_open"];
+  m13 -> m13 [label="open,underdressed"];
+  m13 -> s0 [label="tick"];
+  m14 -> m14 [label="ask,distressed,not_open,underdressed"];
+  m14 -> m10 [label="open"];
+  m14 -> s3 [label="tick"];
+  m15 -> m15 [label="ask,not_open,underdressed"];
+  m15 -> m14 [label="distressed"];
+  m15 -> m10 [label="open"];
+  m15 -> s0 [label="tick"];
+  m16 -> m16 [label="ask,open,underdressed"];
+  m16 -> m10 [label="distressed,not_open"];
+  m16 -> s2 [label="tick"];
+  s2 -> m21 [label="ask"];
+  s2 -> m22 [label="distressed"];
+  s2 -> m3 [label="not_open"];
+  s2 -> m23 [label="open"];
+  s2 -> m24 [label="underdressed"];
+  s2 -> s2 [label="tick"];
+  m17 -> m17 [label="ask"];
+  m17 -> m25 [label="distressed"];
+  m17 -> m26 [label="not_open"];
+  m17 -> m8 [label="open"];
+  m17 -> m27 [label="underdressed"];
+  m17 -> s4 [label="tick"];
+  m18 -> m25 [label="ask"];
+  m18 -> m18 [label="distressed,not_open"];
+  m18 -> m10 [label="open"];
+  m18 -> m28 [label="underdressed"];
+  m18 -> s4 [label="tick"];
+  m19 -> m26 [label="ask"];
+  m19 -> m18 [label="distressed"];
+  m19 -> m19 [label="not_open"];
+  m19 -> m10 [label="open"];
+  m19 -> m29 [label="underdressed"];
+  m19 -> s4 [label="tick"];
+  m20 -> m27 [label="ask"];
+  m20 -> m28 [label="distressed"];
+  m20 -> m29 [label="not_open"];
+  m20 -> m13 [label="open"];
+  m20 -> m20 [label="underdressed"];
+  m20 -> s4 [label="tick"];
+  s4 -> m30 [label="ask"];
+  s4 -> m14 [label="distressed,not_open"];
+  s4 -> m4 [label="open"];
+  s4 -> m31 [label="underdressed"];
+  s4 -> s3 [label="tick"];
+  s3 -> m32 [label="ask"];
+  s3 -> m33 [label="distressed,not_open"];
+  s3 -> m4 [label="open"];
+  s3 -> m34 [label="underdressed"];
+  s3 -> s8 [label="tick"];
+  m21 -> m21 [label="ask"];
+  m21 -> m35 [label="distressed"];
+  m21 -> m7 [label="not_open"];
+  m21 -> m23 [label="open"];
+  m21 -> m36 [label="underdressed"];
+  m21 -> s6 [label="tick"];
+  m22 -> m35 [label="ask"];
+  m22 -> m22 [label="distressed"];
+  m22 -> m2 [label="not_open"];
+  m22 -> m23 [label="open"];
+  m22 -> m37 [label="underdressed"];
+  m22 -> s2 [label="tick"];
+  m23 -> m23 [label="ask,distressed,open,underdressed"];
+  m23 -> m10 [label="not_open"];
+  m23 -> s2 [label="tick"];
+  m24 -> m36 [label="ask"];
+  m24 -> m37 [label="distressed"];
+  m24 -> m12 [label="not_open"];
+  m24 -> m23 [label="open"];
+  m24 -> m24 [label="underdressed"];
+  m24 -> s2 [label="tick"];
+  m25 -> m25 [label="ask,distressed,not_open"];
+  m25 -> m10 [label="open"];
+  m25 -> m14 [label="underdressed"];
+  m25 -> s4 [label="tick"];
+  m26 -> m26 [label="ask,not_open"];
+  m26 -> m25 [label="distressed"];
+  m26 -> m10 [label="open"];
+  m26 -> m38 [label="underdressed"];
+  m26 -> s4 [label="tick"];
+  m27 -> m27 [label="ask,underdressed"];
+  m27 -> m14 [label="distressed"];
+  m27 -> m38 [label="not_open"];
+  m27 -> m16 [label="open"];
+  m27 -> s5 [label="tick"];
+  m28 -> m14 [label="ask"];
+  m28 -> m28 [label="distressed,not_open,underdressed"];
+  m28 -> m10 [label="open"];
+  m28 -> s4 [label="tick"];
+  m29 -> m38 [label="ask"];
+  m29 -> m28 [label="distressed"];
+  m29 -> m29 [label="not_open,underdressed"];
+  m29 -> m10 [label="open"];
+  m29 -> s4 [label="tick"];
+  m30 -> m30 [label="ask"];
+  m30 -> m14 [label="distressed,not_open"];
+  m30 -> m8 [label="open"];
+  m30 -> m39 [label="underdressed"];
+  m30 -> s3 [label="tick"];
+  m31 -> m39 [label="ask"];
+  m31 -> m14 [label="distressed,not_open"];
+  m31 -> m13 [label="open"];
+  m31 -> m31 [label="underdressed"];
+  m31 -> s3 [label="tick"];
+  m32 -> m32 [label="ask"];
+  m32 -> m33 [label="distressed,not_open"];
+  m32 -> m8 [label="open"];
+  m32 -> m40 [label="underdressed"];
+  m32 -> s8 [label="tick"];
+  m33 -> m33 [label="ask,distressed,not_open,underdressed"];
+  m33 -> m10 [label="open"];
+  m33 -> s8 [label="tick"];
+  m34 -> m40 [label="ask"];
+  m34 -> m33 [label="distressed,not_open"];
+  m34 -> m13 [label="open"];
+  m34 -> m34 [label="underdressed"];
+  m34 -> s8 [label="tick"];
+  s8 -> m41 [label="ask"];
+  s8 -> m42 [label="distressed,not_open"];
+  s8 -> m4 [label="open"];
+  s8 -> m43 [label="underdressed"];
+  s8 -> s10 [label="tick"];
+  m35 -> m35 [label="ask,distressed"];
+  m35 -> m6 [label="not_open"];
+  m35 -> m23 [label="open"];
+  m35 -> s5 [label="underdressed"];
+  m35 -> s6 [label="tick"];
+  m36 -> m36 [label="ask,underdressed"];
+  m36 -> s5 [label="distressed"];
+  m36 -> m15 [label="not_open"];
+  m36 -> m23 [label="open"];
+  m36 -> s2 [label="tick"];
+  s6 -> m44 [label="ask"];
+  s6 -> m45 [label="distressed"];
+  s6 -> m19 [label="not_open"];
+  s6 -> m23 [label="open"];
+  s6 -> m46 [label="underdressed"];
+  s6 -> s5 [label="tick"];
+  m37 -> s5 [label="ask"];
+  m37 -> m37 [label="distressed,underdressed"];
+  m37 -> m11 [label="not_open"];
+  m37 -> m23 [label="open"];
+  m37 -> s2 [label="tick"];
+  m38 -> m38 [label="ask,not_open,underdressed"];
+  m38 -> m14 [label="distressed"];
+  m38 -> m10 [label="open"];
+  m38 -> s4 [label="tick"];
+  s5 -> s5 [label="ask,distressed,underdressed"];
+  s5 -> m14 [label="not_open"];
+  s5 -> m23 [label="open"];
+  s5 -> s7 [label="tick"];
+  m39 -> m39 [label="ask,underdressed"];
+  m39 -> m14 [label="distressed,not_open"];
+  m39 -> m16 [label="open"];
+  m39 -> s7 [label="tick"];
+  m40 -> m40 [label="ask,underdressed"];
+  m40 -> m33 [label="distressed,not_open"];
+  m40 -> m16 [label="open"];
+  m40 -> s9 [label="tick"];
+  m41 -> m41 [label="ask"];
+  m41 -> m42 [label="distressed,not_open"];
+  m41 -> m8 [label="open"];
+  m41 -> m47 [label="underdressed"];
+  m41 -> s10 [label="tick"];
+  m42 -> m42 [label="ask,distressed,not_open,underdressed"];
+  m42 -> m10 [label="open"];
+  m42 -> s10 [label="tick"];
+  m43 -> m47 [label="ask"];
+  m43 -> m42 [label="distressed,not_open"];
+  m43 -> m13 [label="open"];
+  m43 -> m43 [label="underdressed"];
+  m43 -> s10 [label="tick"];
+  s10 -> m48 [label="ask"];
+  s10 -> m49 [label="distressed,not_open"];
+  s10 -> m4 [label="open"];
+  s10 -> m50 [label="underdressed"];
+  m44 -> m44 [label="ask"];
+  m44 -> m51 [label="distressed"];
+  m44 -> m26 [label="not_open"];
+  m44 -> m23 [label="open"];
+  m44 -> m52 [label="underdressed"];
+  m44 -> s5 [label="tick"];
+  m45 -> m51 [label="ask"];
+  m45 -> m45 [label="distressed"];
+  m45 -> m18 [label="not_open"];
+  m45 -> m23 [label="open"];
+  m45 -> m53 [label="underdressed"];
+  m45 -> s5 [label="tick"];
+  m46 -> m52 [label="ask"];
+  m46 -> m53 [label="distressed"];
+  m46 -> m29 [label="not_open"];
+  m46 -> m23 [label="open"];
+  m46 -> m46 [label="underdressed"];
+  m46 -> s5 [label="tick"];
+  s7 -> s7 [label="ask,distressed,underdressed"];
+  s7 -> m33 [label="not_open"];
+  s7 -> m23 [label="open"];
+  s7 -> s9 [label="tick"];
+  s9 -> s9 [label="ask,distressed,underdressed"];
+  s9 -> m42 [label="not_open"];
+  s9 -> m23 [label="open"];
+  s9 -> s11 [label="tick"];
+  m47 -> m47 [label="ask,underdressed"];
+  m47 -> m42 [label="distressed,not_open"];
+  m47 -> m16 [label="open"];
+  m47 -> s11 [label="tick"];
+  m48 -> m48 [label="ask"];
+  m48 -> m49 [label="distressed,not_open"];
+  m48 -> m8 [label="open"];
+  m48 -> m54 [label="underdressed"];
+  m49 -> m49 [label="ask,distressed,not_open,underdressed"];
+  m49 -> m10 [label="open"];
+  m50 -> m54 [label="ask"];
+  m50 -> m49 [label="distressed,not_open"];
+  m50 -> m13 [label="open"];
+  m50 -> m50 [label="underdressed"];
+  m51 -> m51 [label="ask,distressed"];
+  m51 -> m25 [label="not_open"];
+  m51 -> m23 [label="open"];
+  m51 -> s5 [label="underdressed,tick"];
+  m52 -> m52 [label="ask,underdressed"];
+  m52 -> s5 [label="distressed,tick"];
+  m52 -> m38 [label="not_open"];
+  m52 -> m23 [label="open"];
+  m53 -> s5 [label="ask,tick"];
+  m53 -> m53 [label="distressed,underdressed"];
+  m53 -> m28 [label="not_open"];
+  m53 -> m23 [label="open"];
+  s11 -> s11 [label="ask,distressed,underdressed"];
+  s11 -> m49 [label="not_open"];
+  s11 -> m23 [label="open"];
+  m54 -> m54 [label="ask,underdressed"];
+  m54 -> m49 [label="distressed,not_open"];
+  m54 -> m16 [label="open"];
+}

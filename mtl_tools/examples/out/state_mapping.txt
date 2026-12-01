@@ -1,0 +1,42 @@
+==============================================================================
+State mapping: old automaton A -> new automaton B
+  old: R1_0_old.dot (13 states, start 's0')   new: R1_0_new.dot (17 states, start 's0')
+  alphabet: ask open tick underdressed
+
+all states of A (the old automaton), policy strict
+  state | strong_every | simple_every | strong_existence | simple_existence | cascade
+  ----------------------------------------------------------------------------------------------------
+  s0    | UNIQUE s0    | UNIQUE s0    | UNIQUE s0        | UNIQUE s0        | UNIQUE s0 (strong_every)
+  m1    | UNIQUE m1    | UNIQUE m1    | UNIQUE m1        | UNIQUE m1        | UNIQUE m1 (strong_every)
+  m2    | UNIQUE m2    | UNIQUE m2    | UNIQUE m2        | UNIQUE m2        | UNIQUE m2 (strong_every)
+  s1    | UNIQUE s1    | UNIQUE s1    | UNIQUE s1        | UNIQUE s1        | UNIQUE s1 (strong_every)
+  m3    | UNIQUE m3    | UNIQUE m3    | UNIQUE m3        | UNIQUE m3        | UNIQUE m3 (strong_every)
+  s2    | UNIQUE s2    | UNIQUE s2    | UNIQUE s2        | UNIQUE s2        | UNIQUE s2 (strong_every)
+  m4    | UNIQUE m4    | UNIQUE m4    | UNIQUE m4        | UNIQUE m4        | UNIQUE m4 (strong_every)
+  s3    | UNIQUE s3    | UNIQUE s3    | UNIQUE s3        | UNIQUE s3        | UNIQUE s3 (strong_every)
+  m5    | UNIQUE m5    | UNIQUE m5    | UNIQUE m5        | UNIQUE m5        | UNIQUE m5 (strong_every)
+  s4    | UNIQUE s4    | UNIQUE s4    | UNIQUE s4        | UNIQUE s4        | UNIQUE s4 (strong_every)
+  m6    | UNIQUE m6    | UNIQUE m6    | UNIQUE m6        | UNIQUE m6        | UNIQUE m6 (strong_every)
+  s5    | UNIQUE s5    | UNIQUE s5    | UNIQUE s5        | UNIQUE s5        | UNIQUE s5 (strong_every)
+  m7    | UNIQUE m7    | UNIQUE m7    | UNIQUE m7        | UNIQUE m7        | UNIQUE m7 (strong_every)
+  states with a unique counterpart: strong_every 13/13, simple_every 13/13, strong_existence 13/13, simple_existence 13/13
+  cascade: unique for 13/13 states
+
+all states of A (the old automaton), policy lenient
+  state | strong_every                   | simple_every | strong_existence               | simple_existence | cascade
+  ------------------------------------------------------------------------------------------------------------------------------------
+  s0    | UNIQUE s0                      | UNIQUE s0    | UNIQUE s0                      | UNIQUE s0        | UNIQUE s0 (strong_every)
+  m1    | UNIQUE m1                      | UNIQUE m1    | UNIQUE m1                      | UNIQUE m1        | UNIQUE m1 (strong_every)
+  m2    | UNIQUE m2                      | UNIQUE m2    | UNIQUE m2                      | UNIQUE m2        | UNIQUE m2 (strong_every)
+  s1    | UNIQUE s1                      | UNIQUE s1    | UNIQUE s1                      | UNIQUE s1        | UNIQUE s1 (strong_every)
+  m3    | UNIQUE m3                      | UNIQUE m3    | UNIQUE m3                      | UNIQUE m3        | UNIQUE m3 (strong_every)
+  s2    | UNIQUE s2                      | UNIQUE s2    | UNIQUE s2                      | UNIQUE s2        | UNIQUE s2 (strong_every)
+  m4    | UNIQUE m4                      | UNIQUE m4    | UNIQUE m4                      | UNIQUE m4        | UNIQUE m4 (strong_every)
+  s3    | UNIQUE s3                      | UNIQUE s3    | UNIQUE s3                      | UNIQUE s3        | UNIQUE s3 (strong_every)
+  m5    | UNIQUE m5                      | UNIQUE m5    | UNIQUE m5                      | UNIQUE m5        | UNIQUE m5 (strong_every)
+  s4    | UNIQUE s4                      | UNIQUE s4    | UNIQUE s4                      | UNIQUE s4        | UNIQUE s4 (strong_every)
+  m6    | UNIQUE m6                      | UNIQUE m6    | UNIQUE m6                      | UNIQUE m6        | UNIQUE m6 (strong_every)
+  s5    | AMBIGUOUS {s5, s6, s7}         | UNIQUE s5    | AMBIGUOUS {s5, s6, s7}         | UNIQUE s5        | UNIQUE s5 (simple_every)
+  m7    | AMBIGUOUS {m7, s6, m8, s7, m9} | UNIQUE m7    | AMBIGUOUS {m7, s6, m8, s7, m9} | UNIQUE m7        | UNIQUE m7 (simple_every)
+  states with a unique counterpart: strong_every 11/13, simple_every 13/13, strong_existence 11/13, simple_existence 13/13
+  cascade: unique for 13/13 states

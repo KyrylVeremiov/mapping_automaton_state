@@ -1,0 +1,386 @@
+# R1: automaton of an MTL formula (finite traces, discrete time, one time step = one time unit)
+# formula: (H ((O[5,5] ((ask & !underdressed) & !open)) -> (O[0,4] (FIRST | open)))) & ((H !((ask & underdressed) & !distressed)) | (!(!not_open S (!not_open & ((ask & underdressed) & !distressed))))) & (H ((O[3,3] (((ask & underdressed) & distressed) & !open)) -> (O[0,2] (FIRST | open))))
+# the verdict is the value of the formula at the last step of the trace read so far (past-time formula)
+# propositions: ask, distressed, not_open, open, underdressed
+# letters (6): one letter per proposition = the event 'this proposition is true in the current step', and 'tick' = the end of a step (one time unit)
+# the events of a step may come in any order and may repeat; the set of events between two ticks is the valuation of the step
+# states sN are between steps, states mN are inside a step (they remember the events of that step)
+# accepting state = the trace read so far satisfies the formula; a missing transition = the formula can no longer be satisfied
+# every state is listed with a shortest history that leads to it
+#   s0     accepting  after: start (empty history)
+#   m1                after: ask
+#   m2                after: distressed
+#   m3                after: not_open
+#   m4                after: open
+#   m5                after: underdressed
+#   m6                after: ask distressed
+#   m7                after: ask not_open
+#   m8                after: ask open
+#   m9                after: ask underdressed
+#   s1     accepting  after: ask tick
+#   m10               after: distressed open
+#   m11               after: distressed underdressed
+#   m12               after: not_open underdressed
+#   m13               after: open underdressed
+#   m14               after: ask distressed underdressed
+#   m15               after: ask not_open underdressed
+#   m16               after: ask open underdressed
+#   s2                after: ask underdressed tick
+#   m17               after: ask tick ask
+#   m18               after: ask tick distressed
+#   m19               after: ask tick not_open
+#   m20               after: ask tick underdressed
+#   s4     accepting  after: ask tick tick
+#   s3     accepting  after: ask distressed underdressed tick
+#   m21               after: ask underdressed tick ask
+#   m22               after: ask underdressed tick distressed
+#   m23               after: ask underdressed tick open
+#   m24               after: ask underdressed tick underdressed
+#   m25               after: ask tick ask distressed
+#   m26               after: ask tick ask not_open
+#   m27               after: ask tick ask underdressed
+#   m28               after: ask tick distressed underdressed
+#   m29               after: ask tick not_open underdressed
+#   m30               after: ask tick tick ask
+#   m31               after: ask tick tick underdressed
+#   m32               after: ask distressed underdressed tick ask
+#   m33               after: ask distressed underdressed tick distressed
+#   m34               after: ask distressed underdressed tick underdressed
+#   s8     accepting  after: ask distressed underdressed tick tick
+#   m35               after: ask underdressed tick ask distressed
+#   m36               after: ask underdressed tick ask underdressed
+#   s6                after: ask underdressed tick ask tick
+#   m37               after: ask underdressed tick distressed underdressed
+#   m38               after: ask tick ask not_open underdressed
+#   s5                after: ask tick ask underdressed tick
+#   m39               after: ask tick tick ask underdressed
+#   m40               after: ask distressed underdressed tick ask underdressed
+#   m41               after: ask distressed underdressed tick tick ask
+#   m42               after: ask distressed underdressed tick tick distressed
+#   m43               after: ask distressed underdressed tick tick underdressed
+#   s10    accepting  after: ask distressed underdressed tick tick tick
+#   m44               after: ask underdressed tick ask tick ask
+#   m45               after: ask underdressed tick ask tick distressed
+#   m46               after: ask underdressed tick ask tick underdressed
+#   s7                after: ask tick ask underdressed tick tick
+#   s9                after: ask distressed underdressed tick ask underdressed tick
+#   m47               after: ask distressed underdressed tick tick ask underdressed
+#   m48               after: ask distressed underdressed tick tick tick ask
+#   m49               after: ask distressed underdressed tick tick tick distressed
+#   m50               after: ask distressed underdressed tick tick tick underdressed
+#   m51               after: ask underdressed tick ask tick ask distressed
+#   m52               after: ask underdressed tick ask tick ask underdressed
+#   m53               after: ask underdressed tick ask tick distressed underdressed
+#   s11               after: ask distressed underdressed tick ask underdressed tick tick
+#   m54               after: ask distressed underdressed tick tick tick ask underdressed
+name: R1
+alphabet: ask distressed not_open open underdressed tick
+start: s0
+states: s0 m1 m2 m3 m4 m5 m6 m7 m8 m9 s1 m10 m11 m12 m13 m14 m15 m16 s2 m17 m18 m19 m20 s4 s3 m21 m22 m23 m24 m25 m26 m27 m28 m29 m30 m31 m32 m33 m34 s8 m35 m36 s6 m37 m38 s5 m39 m40 m41 m42 m43 s10 m44 m45 m46 s7 s9 m47 m48 m49 m50 m51 m52 m53 s11 m54
+accept: s0 s1 s4 s3 s8 s10
+s0 -ask-> m1
+s0 -distressed-> m2
+s0 -not_open-> m3
+s0 -open-> m4
+s0 -underdressed-> m5
+s0 -tick-> s0
+m1 -ask-> m1
+m1 -distressed-> m6
+m1 -not_open-> m7
+m1 -open-> m8
+m1 -underdressed-> m9
+m1 -tick-> s1
+m2 -ask-> m6
+m2 -distressed,not_open-> m2
+m2 -open-> m10
+m2 -underdressed-> m11
+m2 -tick-> s0
+m3 -ask-> m7
+m3 -distressed-> m2
+m3 -not_open-> m3
+m3 -open-> m10
+m3 -underdressed-> m12
+m3 -tick-> s0
+m4 -ask-> m8
+m4 -distressed,not_open-> m10
+m4 -open-> m4
+m4 -underdressed-> m13
+m4 -tick-> s0
+m5 -ask-> m9
+m5 -distressed-> m11
+m5 -not_open-> m12
+m5 -open-> m13
+m5 -underdressed-> m5
+m5 -tick-> s0
+m6 -ask,distressed,not_open-> m6
+m6 -open-> m10
+m6 -underdressed-> m14
+m6 -tick-> s1
+m7 -ask,not_open-> m7
+m7 -distressed-> m6
+m7 -open-> m10
+m7 -underdressed-> m15
+m7 -tick-> s1
+m8 -ask,open-> m8
+m8 -distressed,not_open-> m10
+m8 -underdressed-> m16
+m8 -tick-> s0
+m9 -ask,underdressed-> m9
+m9 -distressed-> m14
+m9 -not_open-> m15
+m9 -open-> m16
+m9 -tick-> s2
+s1 -ask-> m17
+s1 -distressed-> m18
+s1 -not_open-> m19
+s1 -open-> m4
+s1 -underdressed-> m20
+s1 -tick-> s4
+m10 -ask,distressed,not_open,open,underdressed-> m10
+m10 -tick-> s0
+m11 -ask-> m14
+m11 -distressed,not_open,underdressed-> m11
+m11 -open-> m10
+m11 -tick-> s0
+m12 -ask-> m15
+m12 -distressed-> m11
+m12 -not_open,underdressed-> m12
+m12 -open-> m10
+m12 -tick-> s0
+m13 -ask-> m16
+m13 -distressed,not_open-> m10
+m13 -open,underdressed-> m13
+m13 -tick-> s0
+m14 -ask,distressed,not_open,underdressed-> m14
+m14 -open-> m10
+m14 -tick-> s3
+m15 -ask,not_open,underdressed-> m15
+m15 -distressed-> m14
+m15 -open-> m10
+m15 -tick-> s0
+m16 -ask,open,underdressed-> m16
+m16 -distressed,not_open-> m10
+m16 -tick-> s2
+s2 -ask-> m21
+s2 -distressed-> m22
+s2 -not_open-> m3
+s2 -open-> m23
+s2 -underdressed-> m24
+s2 -tick-> s2
+m17 -ask-> m17
+m17 -distressed-> m25
+m17 -not_open-> m26
+m17 -open-> m8
+m17 -underdressed-> m27
+m17 -tick-> s4
+m18 -ask-> m25
+m18 -distressed,not_open-> m18
+m18 -open-> m10
+m18 -underdressed-> m28
+m18 -tick-> s4
+m19 -ask-> m26
+m19 -distressed-> m18
+m19 -not_open-> m19
+m19 -open-> m10
+m19 -underdressed-> m29
+m19 -tick-> s4
+m20 -ask-> m27
+m20 -distressed-> m28
+m20 -not_open-> m29
+m20 -open-> m13
+m20 -underdressed-> m20
+m20 -tick-> s4
+s4 -ask-> m30
+s4 -distressed,not_open-> m14
+s4 -open-> m4
+s4 -underdressed-> m31
+s4 -tick-> s3
+s3 -ask-> m32
+s3 -distressed,not_open-> m33
+s3 -open-> m4
+s3 -underdressed-> m34
+s3 -tick-> s8
+m21 -ask-> m21
+m21 -distressed-> m35
+m21 -not_open-> m7
+m21 -open-> m23
+m21 -underdressed-> m36
+m21 -tick-> s6
+m22 -ask-> m35
+m22 -distressed-> m22
+m22 -not_open-> m2
+m22 -open-> m23
+m22 -underdressed-> m37
+m22 -tick-> s2
+m23 -ask,distressed,open,underdressed-> m23
+m23 -not_open-> m10
+m23 -tick-> s2
+m24 -ask-> m36
+m24 -distressed-> m37
+m24 -not_open-> m12
+m24 -open-> m23
+m24 -underdressed-> m24
+m24 -tick-> s2
+m25 -ask,distressed,not_open-> m25
+m25 -open-> m10
+m25 -underdressed-> m14
+m25 -tick-> s4
+m26 -ask,not_open-> m26
+m26 -distressed-> m25
+m26 -open-> m10
+m26 -underdressed-> m38
+m26 -tick-> s4
+m27 -ask,underdressed-> m27
+m27 -distressed-> m14
+m27 -not_open-> m38
+m27 -open-> m16
+m27 -tick-> s5
+m28 -ask-> m14
+m28 -distressed,not_open,underdressed-> m28
+m28 -open-> m10
+m28 -tick-> s4
+m29 -ask-> m38
+m29 -distressed-> m28
+m29 -not_open,underdressed-> m29
+m29 -open-> m10
+m29 -tick-> s4
+m30 -ask-> m30
+m30 -distressed,not_open-> m14
+m30 -open-> m8
+m30 -underdressed-> m39
+m30 -tick-> s3
+m31 -ask-> m39
+m31 -distressed,not_open-> m14
+m31 -open-> m13
+m31 -underdressed-> m31
+m31 -tick-> s3
+m32 -ask-> m32
+m32 -distressed,not_open-> m33
+m32 -open-> m8
+m32 -underdressed-> m40
+m32 -tick-> s8
+m33 -ask,distressed,not_open,underdressed-> m33
+m33 -open-> m10
+m33 -tick-> s8
+m34 -ask-> m40
+m34 -distressed,not_open-> m33
+m34 -open-> m13
+m34 -underdressed-> m34
+m34 -tick-> s8
+s8 -ask-> m41
+s8 -distressed,not_open-> m42
+s8 -open-> m4
+s8 -underdressed-> m43
+s8 -tick-> s10
+m35 -ask,distressed-> m35
+m35 -not_open-> m6
+m35 -open-> m23
+m35 -underdressed-> s5
+m35 -tick-> s6
+m36 -ask,underdressed-> m36
+m36 -distressed-> s5
+m36 -not_open-> m15
+m36 -open-> m23
+m36 -tick-> s2
+s6 -ask-> m44
+s6 -distressed-> m45
+s6 -not_open-> m19
+s6 -open-> m23
+s6 -underdressed-> m46
+s6 -tick-> s5
+m37 -ask-> s5
+m37 -distressed,underdressed-> m37
+m37 -not_open-> m11
+m37 -open-> m23
+m37 -tick-> s2
+m38 -ask,not_open,underdressed-> m38
+m38 -distressed-> m14
+m38 -open-> m10
+m38 -tick-> s4
+s5 -ask,distressed,underdressed-> s5
+s5 -not_open-> m14
+s5 -open-> m23
+s5 -tick-> s7
+m39 -ask,underdressed-> m39
+m39 -distressed,not_open-> m14
+m39 -open-> m16
+m39 -tick-> s7
+m40 -ask,underdressed-> m40
+m40 -distressed,not_open-> m33
+m40 -open-> m16
+m40 -tick-> s9
+m41 -ask-> m41
+m41 -distressed,not_open-> m42
+m41 -open-> m8
+m41 -underdressed-> m47
+m41 -tick-> s10
+m42 -ask,distressed,not_open,underdressed-> m42
+m42 -open-> m10
+m42 -tick-> s10
+m43 -ask-> m47
+m43 -distressed,not_open-> m42
+m43 -open-> m13
+m43 -underdressed-> m43
+m43 -tick-> s10
+s10 -ask-> m48
+s10 -distressed,not_open-> m49
+s10 -open-> m4
+s10 -underdressed-> m50
+m44 -ask-> m44
+m44 -distressed-> m51
+m44 -not_open-> m26
+m44 -open-> m23
+m44 -underdressed-> m52
+m44 -tick-> s5
+m45 -ask-> m51
+m45 -distressed-> m45
+m45 -not_open-> m18
+m45 -open-> m23
+m45 -underdressed-> m53
+m45 -tick-> s5
+m46 -ask-> m52
+m46 -distressed-> m53
+m46 -not_open-> m29
+m46 -open-> m23
+m46 -underdressed-> m46
+m46 -tick-> s5
+s7 -ask,distressed,underdressed-> s7
+s7 -not_open-> m33
+s7 -open-> m23
+s7 -tick-> s9
+s9 -ask,distressed,underdressed-> s9
+s9 -not_open-> m42
+s9 -open-> m23
+s9 -tick-> s11
+m47 -ask,underdressed-> m47
+m47 -distressed,not_open-> m42
+m47 -open-> m16
+m47 -tick-> s11
+m48 -ask-> m48
+m48 -distressed,not_open-> m49
+m48 -open-> m8
+m48 -underdressed-> m54
+m49 -ask,distressed,not_open,underdressed-> m49
+m49 -open-> m10
+m50 -ask-> m54
+m50 -distressed,not_open-> m49
+m50 -open-> m13
+m50 -underdressed-> m50
+m51 -ask,distressed-> m51
+m51 -not_open-> m25
+m51 -open-> m23
+m51 -underdressed,tick-> s5
+m52 -ask,underdressed-> m52
+m52 -distressed,tick-> s5
+m52 -not_open-> m38
+m52 -open-> m23
+m53 -ask,tick-> s5
+m53 -distressed,underdressed-> m53
+m53 -not_open-> m28
+m53 -open-> m23
+s11 -ask,distressed,underdressed-> s11
+s11 -not_open-> m49
+s11 -open-> m23
+m54 -ask,underdressed-> m54
+m54 -distressed,not_open-> m49
+m54 -open-> m16

@@ -1,0 +1,240 @@
+[
+    {
+        "reqid": "R1",
+        "parent_reqid": "",
+        "project": "Ft.Kyryl",
+        "rationale": "",
+        "comments": "",
+        "fulltext": "if ask then within 5 seconds open unless underdressed iwc not_open unless distressed iwc within 3 seconds open",
+        "semantics": [
+            "Whenever (ask & ! underdressed) Component shall within 5 seconds satisfy open",
+            "Whenever (ask& underdressed & ! distressed) Component shall satisfy not_open",
+            "Whenever (ask& underdressed& distressed) Component shall within 3 seconds satisfy open"
+        ],
+        "sleec": "parent",
+        "status": "",
+        "_id": "73eee690-e9a8-11f1-8fa7-0b3df6d3d514"
+    },
+    {
+        "reqid": "R1_0",
+        "parent_reqid": "R1",
+        "project": "Ft.Kyryl",
+        "rationale": "",
+        "comments": "",
+        "fulltext": "Whenever (ask & ! underdressed) Component shall within 5 seconds satisfy open",
+        "semantics": {
+            "type": "nasa",
+            "scope": {
+                "type": "null"
+            },
+            "condition": "holding",
+            "probability": "null",
+            "timing": "within",
+            "response": "satisfaction",
+            "variables": [
+                "ask",
+                "underdressed",
+                "open"
+            ],
+            "qualifier_word": "whenever",
+            "pre_condition": "(( ask & ! underdressed ))",
+            "regular_condition": "(( ask & ! underdressed ))",
+            "conditionTextRange": [
+                0,
+                30
+            ],
+            "component_name": "Component",
+            "componentTextRange": [
+                32,
+                40
+            ],
+            "duration": "5",
+            "timingTextRange": [
+                48,
+                63
+            ],
+            "post_condition": "(open)",
+            "responseTextRange": [
+                65,
+                76
+            ],
+            "diagramVariables": "CC = <b><i>(( ask & ! underdressed ))</i></b>,  n = <b><i>5</i></b>, Response = <b><i>(open)</i></b>.",
+            "description": "ENFORCED: in the interval defined by the entire execution.\nTRIGGER: every point in the interval where <b><i>(( ask & ! underdressed ))</i></b> is true.\nREQUIRES: for every trigger, RES must hold at some point with distance <= <b><i>5</i></b> from the trigger (i.e., at trigger, trigger+1, ..., or trigger+<b><i>5</i></b>). If the interval ends sooner than trigger+<b><i>5</i></b>, then RES need not hold.",
+            "diagram": "_media/user-interface/examples/svgDiagrams/null_holding_within_satisfaction.svg",
+            "scope_mode_pt": "BAD_PT",
+            "scope_mode_ft": "BAD_FT",
+            "regular_condition_unexp_pt": "(ask & (! underdressed))",
+            "regular_condition_unexp_ft": "(ask & (! underdressed))",
+            "regular_condition_unexp_pctl": "(ask & (! underdressed))",
+            "regular_condition_SMV_pt": "(ask & (! underdressed))",
+            "regular_condition_SMV_ft": "(ask & (! underdressed))",
+            "regular_condition_PRISM_pctl": "(ask & (! underdressed))",
+            "post_condition_unexp_pt": "open",
+            "post_condition_unexp_ft": "open",
+            "post_condition_unexp_pctl": "open",
+            "post_condition_SMV_pt": "open",
+            "post_condition_SMV_ft": "open",
+            "post_condition_PRISM_pctl": "open",
+            "ft": "(LAST V ((ask & (! underdressed)) -> ((F[<=5] open) | (F[<5] LAST))))",
+            "pt": "(H ((O[=5] ((ask & (! underdressed)) & (! open))) -> (O[<5] ((Z FALSE) | open))))",
+            "pctl": "P>=1[(G ((ask & (! underdressed)) => (P>=1[(F<=5 open)])))]",
+            "ptExpanded": "(H ((O[5,5] ((ask & (! underdressed)) & (! open))) -> (O[0,4] ((Z FALSE) | open))))",
+            "CoCoSpecCode": "H((OT(5, 5, ((ask and not (underdressed)) and not (open))) => OT(4, 0, (ZtoPre(false) or open))))",
+            "ftExpanded": "(LAST V ((ask & (! underdressed)) -> ((F[0,5] open) | (F[0,4] LAST))))",
+            "pctlExpanded": "P>=1[(G ((ask & (! underdressed)) => (P>=1[(F<=5 open)])))]",
+            "ftInfAUExpanded": "(G ((ask & (! underdressed)) -> (F[0,5] open)))",
+            "component": "Component",
+            "fulltext": "Whenever (ask & ! underdressed) Component shall within 5 seconds satisfy open"
+        },
+        "sleec": "child",
+        "status": "",
+        "_id": "73eee691-e9a8-11f1-8fa7-0b3df6d3d514"
+    },
+    {
+        "reqid": "R1_1",
+        "parent_reqid": "R1",
+        "project": "Ft.Kyryl",
+        "rationale": "",
+        "comments": "",
+        "fulltext": "Whenever (ask& underdressed & ! distressed) Component shall satisfy not_open",
+        "semantics": {
+            "type": "nasa",
+            "scope": {
+                "type": "null"
+            },
+            "condition": "holding",
+            "probability": "null",
+            "timing": "null",
+            "response": "satisfaction",
+            "variables": [
+                "ask",
+                "underdressed",
+                "distressed",
+                "not_open"
+            ],
+            "qualifier_word": "whenever",
+            "pre_condition": "(( ask & underdressed & ! distressed ))",
+            "regular_condition": "(( ask & underdressed & ! distressed ))",
+            "conditionTextRange": [
+                0,
+                42
+            ],
+            "component_name": "Component",
+            "componentTextRange": [
+                44,
+                52
+            ],
+            "post_condition": "(not_open)",
+            "responseTextRange": [
+                60,
+                75
+            ],
+            "diagramVariables": "CC = <b><i>(( ask & underdressed & ! distressed ))</i></b>, Response = <b><i>(not_open)</i></b>.",
+            "description": "ENFORCED: in the interval defined by the entire execution.\nTRIGGER: every point in the interval where <b><i>(( ask & underdressed & ! distressed ))</i></b> is true.\nREQUIRES: for every trigger, RES must hold at some time point between (and including) the trigger and the end of the interval.",
+            "diagram": "_media/user-interface/examples/svgDiagrams/null_holding_null_satisfaction.svg",
+            "scope_mode_pt": "BAD_PT",
+            "scope_mode_ft": "BAD_FT",
+            "regular_condition_unexp_pt": "((ask & underdressed) & (! distressed))",
+            "regular_condition_unexp_ft": "((ask & underdressed) & (! distressed))",
+            "regular_condition_unexp_pctl": "((ask & underdressed) & (! distressed))",
+            "regular_condition_SMV_pt": "((ask & underdressed) & (! distressed))",
+            "regular_condition_SMV_ft": "((ask & underdressed) & (! distressed))",
+            "regular_condition_PRISM_pctl": "((ask & underdressed) & (! distressed))",
+            "post_condition_unexp_pt": "not_open",
+            "post_condition_unexp_ft": "not_open",
+            "post_condition_unexp_pctl": "not_open",
+            "post_condition_SMV_pt": "not_open",
+            "post_condition_SMV_ft": "not_open",
+            "post_condition_PRISM_pctl": "not_open",
+            "ft": "(LAST V (((ask & underdressed) & (! distressed)) -> ((! LAST) U not_open)))",
+            "pt": "((H (! ((ask & underdressed) & (! distressed)))) | (! ((! not_open) S ((! not_open) & ((ask & underdressed) & (! distressed))))))",
+            "pctl": "P>=1[(G (((ask & underdressed) & (! distressed)) => (P>=1[(F not_open)])))]",
+            "ptExpanded": "((H (! ((ask & underdressed) & (! distressed)))) | (! ((! not_open) S ((! not_open) & ((ask & underdressed) & (! distressed))))))",
+            "CoCoSpecCode": "(H(not (((ask and underdressed) and not (distressed)))) or not (SI(((ask and underdressed) and not (distressed)),not (not_open))))",
+            "ftExpanded": "(LAST V (((ask & underdressed) & (! distressed)) -> ((! LAST) U not_open)))",
+            "pctlExpanded": "P>=1[(G (((ask & underdressed) & (! distressed)) => (P>=1[(F not_open)])))]",
+            "ftInfAUExpanded": "(G (((ask & underdressed) & (! distressed)) -> (F not_open)))",
+            "component": "Component",
+            "fulltext": "Whenever (ask& underdressed & ! distressed) Component shall satisfy not_open"
+        },
+        "sleec": "child",
+        "status": "",
+        "_id": "73eee692-e9a8-11f1-8fa7-0b3df6d3d514"
+    },
+    {
+        "reqid": "R1_2",
+        "parent_reqid": "R1",
+        "project": "Ft.Kyryl",
+        "rationale": "",
+        "comments": "",
+        "fulltext": "Whenever (ask& underdressed& distressed) Component shall within 3 seconds satisfy open",
+        "semantics": {
+            "type": "nasa",
+            "scope": {
+                "type": "null"
+            },
+            "condition": "holding",
+            "probability": "null",
+            "timing": "within",
+            "response": "satisfaction",
+            "variables": [
+                "ask",
+                "underdressed",
+                "distressed",
+                "open"
+            ],
+            "qualifier_word": "whenever",
+            "pre_condition": "(( ask & underdressed & distressed ))",
+            "regular_condition": "(( ask & underdressed & distressed ))",
+            "conditionTextRange": [
+                0,
+                39
+            ],
+            "component_name": "Component",
+            "componentTextRange": [
+                41,
+                49
+            ],
+            "duration": "3",
+            "timingTextRange": [
+                57,
+                72
+            ],
+            "post_condition": "(open)",
+            "responseTextRange": [
+                74,
+                85
+            ],
+            "diagramVariables": "CC = <b><i>(( ask & underdressed & distressed ))</i></b>,  n = <b><i>3</i></b>, Response = <b><i>(open)</i></b>.",
+            "description": "ENFORCED: in the interval defined by the entire execution.\nTRIGGER: every point in the interval where <b><i>(( ask & underdressed & distressed ))</i></b> is true.\nREQUIRES: for every trigger, RES must hold at some point with distance <= <b><i>3</i></b> from the trigger (i.e., at trigger, trigger+1, ..., or trigger+<b><i>3</i></b>). If the interval ends sooner than trigger+<b><i>3</i></b>, then RES need not hold.",
+            "diagram": "_media/user-interface/examples/svgDiagrams/null_holding_within_satisfaction.svg",
+            "scope_mode_pt": "BAD_PT",
+            "scope_mode_ft": "BAD_FT",
+            "regular_condition_unexp_pt": "((ask & underdressed) & distressed)",
+            "regular_condition_unexp_ft": "((ask & underdressed) & distressed)",
+            "regular_condition_unexp_pctl": "((ask & underdressed) & distressed)",
+            "regular_condition_SMV_pt": "((ask & underdressed) & distressed)",
+            "regular_condition_SMV_ft": "((ask & underdressed) & distressed)",
+            "regular_condition_PRISM_pctl": "((ask & underdressed) & distressed)",
+            "post_condition_unexp_pt": "open",
+            "post_condition_unexp_ft": "open",
+            "post_condition_unexp_pctl": "open",
+            "post_condition_SMV_pt": "open",
+            "post_condition_SMV_ft": "open",
+            "post_condition_PRISM_pctl": "open",
+            "ft": "(LAST V (((ask & underdressed) & distressed) -> ((F[<=3] open) | (F[<3] LAST))))",
+            "pt": "(H ((O[=3] (((ask & underdressed) & distressed) & (! open))) -> (O[<3] ((Z FALSE) | open))))",
+            "pctl": "P>=1[(G (((ask & underdressed) & distressed) => (P>=1[(F<=3 open)])))]",
+            "ptExpanded": "(H ((O[3,3] (((ask & underdressed) & distressed) & (! open))) -> (O[0,2] ((Z FALSE) | open))))",
+            "CoCoSpecCode": "H((OT(3, 3, (((ask and underdressed) and distressed) and not (open))) => OT(2, 0, (ZtoPre(false) or open))))",
+            "ftExpanded": "(LAST V (((ask & underdressed) & distressed) -> ((F[0,3] open) | (F[0,2] LAST))))",
+            "pctlExpanded": "P>=1[(G (((ask & underdressed) & distressed) => (P>=1[(F<=3 open)])))]",
+            "ftInfAUExpanded": "(G (((ask & underdressed) & distressed) -> (F[0,3] open)))",
+            "component": "Component",
+            "fulltext": "Whenever (ask& underdressed& distressed) Component shall within 3 seconds satisfy open"
+        },
+        "sleec": "child",
+        "status": "",
+        "_id": "73eee693-e9a8-11f1-8fa7-0b3df6d3d514"
+    }
+]

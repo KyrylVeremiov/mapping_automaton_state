@@ -1,0 +1,1 @@
+G ((win_start & F win_end) -> (retransmit_request -> F[0,1] ack))

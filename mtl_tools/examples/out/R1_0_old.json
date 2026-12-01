@@ -1,0 +1,240 @@
+{
+  "name": "R1_0",
+  "formula": "H ((O[5,5] ((ask & !underdressed) & !open)) -> (O[0,4] (FIRST | open)))",
+  "propositions": [
+    "ask",
+    "open",
+    "underdressed"
+  ],
+  "start": "s0",
+  "accepting": [
+    "s0",
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5"
+  ],
+  "alphabet": [
+    "ask",
+    "open",
+    "underdressed",
+    "tick"
+  ],
+  "states": [
+    "s0",
+    "m1",
+    "m2",
+    "s1",
+    "m3",
+    "s2",
+    "m4",
+    "s3",
+    "m5",
+    "s4",
+    "m6",
+    "s5",
+    "m7"
+  ],
+  "transitions": [
+    [
+      "s0",
+      "ask",
+      "m1"
+    ],
+    [
+      "s0",
+      "open,underdressed",
+      "m2"
+    ],
+    [
+      "s0",
+      "tick",
+      "s0"
+    ],
+    [
+      "m1",
+      "ask",
+      "m1"
+    ],
+    [
+      "m1",
+      "open,underdressed",
+      "m2"
+    ],
+    [
+      "m1",
+      "tick",
+      "s1"
+    ],
+    [
+      "m2",
+      "ask,open,underdressed",
+      "m2"
+    ],
+    [
+      "m2",
+      "tick",
+      "s0"
+    ],
+    [
+      "s1",
+      "ask,underdressed",
+      "m3"
+    ],
+    [
+      "s1",
+      "open",
+      "m2"
+    ],
+    [
+      "s1",
+      "tick",
+      "s2"
+    ],
+    [
+      "m3",
+      "ask,underdressed",
+      "m3"
+    ],
+    [
+      "m3",
+      "open",
+      "m2"
+    ],
+    [
+      "m3",
+      "tick",
+      "s2"
+    ],
+    [
+      "s2",
+      "ask,underdressed",
+      "m4"
+    ],
+    [
+      "s2",
+      "open",
+      "m2"
+    ],
+    [
+      "s2",
+      "tick",
+      "s3"
+    ],
+    [
+      "m4",
+      "ask,underdressed",
+      "m4"
+    ],
+    [
+      "m4",
+      "open",
+      "m2"
+    ],
+    [
+      "m4",
+      "tick",
+      "s3"
+    ],
+    [
+      "s3",
+      "ask,underdressed",
+      "m5"
+    ],
+    [
+      "s3",
+      "open",
+      "m2"
+    ],
+    [
+      "s3",
+      "tick",
+      "s4"
+    ],
+    [
+      "m5",
+      "ask,underdressed",
+      "m5"
+    ],
+    [
+      "m5",
+      "open",
+      "m2"
+    ],
+    [
+      "m5",
+      "tick",
+      "s4"
+    ],
+    [
+      "s4",
+      "ask,underdressed",
+      "m6"
+    ],
+    [
+      "s4",
+      "open",
+      "m2"
+    ],
+    [
+      "s4",
+      "tick",
+      "s5"
+    ],
+    [
+      "m6",
+      "ask,underdressed",
+      "m6"
+    ],
+    [
+      "m6",
+      "open",
+      "m2"
+    ],
+    [
+      "m6",
+      "tick",
+      "s5"
+    ],
+    [
+      "s5",
+      "ask,underdressed",
+      "m7"
+    ],
+    [
+      "s5",
+      "open",
+      "m2"
+    ],
+    [
+      "m7",
+      "ask,underdressed",
+      "m7"
+    ],
+    [
+      "m7",
+      "open",
+      "m2"
+    ]
+  ],
+  "kind": "past",
+  "alphabet_kind": "atomic",
+  "tick": "tick",
+  "invariant": "",
+  "legend": {
+    "s0": "after: start (empty history)",
+    "m1": "after: ask",
+    "m2": "after: open",
+    "s1": "after: ask tick",
+    "m3": "after: ask tick ask",
+    "s2": "after: ask tick tick",
+    "m4": "after: ask tick tick ask",
+    "s3": "after: ask tick tick tick",
+    "m5": "after: ask tick tick tick ask",
+    "s4": "after: ask tick tick tick tick",
+    "m6": "after: ask tick tick tick tick ask",
+    "s5": "after: ask tick tick tick tick tick",
+    "m7": "after: ask tick tick tick tick tick ask"
+  }
+}
